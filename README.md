@@ -75,7 +75,7 @@ First translate the suites in the container, then run them on the machine with t
 mkdir -p out
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/out:/out" warpdrf conformance/raise.py table3 BACKEND /out      # metal, cuda, or vulkan
 python3 conformance/run.py out/table3-metal-w32 metal                                    # a Mac
-python3 conformance/run.py out/table3-cuda-w32 cuda --nvcc "-arch=sm_89"                 # an NVIDIA GPU; -arch must fit it
+python3 conformance/run.py out/table3-cuda-w32 cuda --nvcc="-arch=sm_89"                 # an NVIDIA GPU; -arch must fit it
 python3 conformance/run.py out/table3-vulkan-w32 vulkan --amber AMBER --device 0         # a Vulkan GPU
 ```
 
@@ -83,7 +83,7 @@ python3 conformance/run.py out/table3-vulkan-w32 vulkan --amber AMBER --device 0
 - `--tests 500` for `raise.py` makes a short run (85 s on an Apple M1).
 - `--width 16` or `--width 64` selects the warp size of the device. NVIDIA and Apple GPUs use 32, which is the default.
 - `conformance/build_amber.sh DIR` builds Amber. `conformance/build_amber.sh DIR android` builds it for a phone; push `amber_ndk` to a folder of the phone and use `--adb FOLDER` in place of `--amber`.
-- For the row with `-Xcicc=-O0`, use `--nvcc "-arch=sm_89 -Xcicc=-O0"`.
+- For the row with `-Xcicc=-O0`, use `--nvcc="-arch=sm_89 -Xcicc=-O0"`.
 
 What to expect: the column `full-warp` has no mismatch on any device. The other columns depend on the device, the driver, and the compiler version, so an exact number of the paper needs the same versions.
 

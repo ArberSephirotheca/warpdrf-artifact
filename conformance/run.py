@@ -2,7 +2,7 @@
 """Run the output of raise.py on a GPU. Runs on the machine with the GPU and needs only Python 3.8.
 
   run.py DIR metal                                   macOS with the Xcode command line tools
-  run.py DIR cuda --nvcc "-arch=sm_89"               Linux with nvcc and an NVIDIA GPU
+  run.py DIR cuda --nvcc="-arch=sm_89"               Linux with nvcc and an NVIDIA GPU
   run.py DIR vulkan --amber PATH [--device N]        Vulkan through Amber (build_amber.sh)
   run.py DIR vulkan --adb REMOTE_DIR                 an Android phone; REMOTE_DIR has amber_ndk
 
