@@ -9,7 +9,7 @@ Section~5.2, the MLIR interpreter, test generator, and raisers of Section~4 with
 all test suites, the CUDA experiment of Section~4.4, and the Rocq proofs of
 Section~3.3.
 
-The minimum is an x86-64 or arm64 machine with Docker and 20\,GB of free disk
+The minimum is an x86-64 or arm64 machine with Docker and 10\,GB of free disk
 space. It needs no GPU. On this machine, one command reproduces Table~4 (65 of 95
 kernels pass) and Table~5 (70 alarms by cause), and one command checks
 Theorem~3.2 and the counterexample of Figure~4. These results are deterministic
@@ -38,7 +38,7 @@ open-source software.
   \item {\bf Metrics: } verdicts and alarms for each kernel; tests with a wrong participant count
   \item {\bf Output: } Tables 4 and 5, rows of Table 3, checked theorems
   \item {\bf Experiments: } one command for each table
-  \item {\bf How much disk space required (approximately)?: } 20\,GB for the build, 0.6\,GB for the image
+  \item {\bf How much disk space required (approximately)?: } 10\,GB for both builds; the main image has 0.6\,GB
   \item {\bf How much time is needed to prepare workflow (approximately)?: } 30 minutes with 2 compile jobs on an Apple M1, 16 minutes with 4 jobs on an x86-64 machine; 7 more minutes for the proofs
   \item {\bf How much time is needed to complete experiments (approximately)?: } 5 minutes without a GPU; 15 minutes for one row of Table 3
   \item {\bf Publicly available?: } yes, on GitHub
@@ -55,7 +55,7 @@ open-source software.
 The package is at
 \url{https://github.com/ArberSephirotheca/warpdrf-artifact}. The file \texttt{README.md} has all commands of this appendix, the
 recorded results, and a list of differences from the paper. A clone needs about
-200\,MB; the Docker build needs 20\,GB.
+200\,MB; the two Docker builds need less than 10\,GB.
 
 \subsubsection{Hardware dependencies}
 

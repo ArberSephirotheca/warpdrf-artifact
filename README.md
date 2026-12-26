@@ -11,7 +11,7 @@ This package supports the paper "WarpDRF: The Unwritten Contract of GPU Warp Pro
 
 ## Requirements
 
-- Docker with BuildKit on an x86-64 or arm64 machine (we tested both), with 20 GB of free disk space. Give Docker 4 GB of memory for one compile job, and 2 GB more for each additional job.
+- Docker with BuildKit on an x86-64 or arm64 machine (we tested both), with 10 GB of free disk space. On an x86-64 machine, the build of the main image needs 5.3 GB at its peak, and the build of the proofs image needs 3.0 GB. Give Docker 4 GB of memory for one compile job, and 2 GB more for each additional job.
 - For the device tests only: a GPU. Any of these is sufficient: a Mac, an NVIDIA GPU with CUDA, or a GPU with Vulkan.
 
 The checker, the proofs, and the basic test need no GPU.
