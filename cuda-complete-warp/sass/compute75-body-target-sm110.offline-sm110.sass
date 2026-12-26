@@ -1,0 +1,245 @@
+	.target	sm_110
+
+	.elftype	@"ET_EXEC"
+
+
+//--------------------- .text.kernel_volatile     --------------------------
+	.section	.text.kernel_volatile,"ax",@progbits
+	.align	128
+        .global         kernel_volatile
+        .type           kernel_volatile,@function
+        .size           kernel_volatile,(.L_x_36 - kernel_volatile)
+        .other          kernel_volatile,@"STO_CUDA_ENTRY STV_DEFAULT"
+kernel_volatile:
+.text.kernel_volatile:
+        /*0000*/                   LDC R1, c[0x0][0x37c] ;
+        /*0010*/                   S2R R11, SR_TID.X ;
+        /*0020*/                   IMAD.MOV.U32 R0, RZ, RZ, 0x2 ;
+        /*0030*/                   LDCU.64 UR4, c[0x0][0x358] ;
+        /*0040*/                   IMAD.MOV.U32 R7, RZ, RZ, RZ ;
+        /*0050*/                   ISETP.GE.AND P0, PT, R11, 0x10, PT ;
+        /*0060*/                   SEL R0, R0, 0x4, !P0 ;
+.L_x_3:
+        /*0070*/                   ISETP.GT.AND P0, PT, R0, RZ, PT ;
+        /*0080*/                   BSSY B0, `(.L_x_0) ;
+        /*0090*/              @!P0 BRA `(.L_x_1) ;
+        /*00a0*/                   LDC.64 R4, c[0x0][0x380] ;
+        /*00b0*/                   IMAD.MOV.U32 R6, RZ, RZ, RZ ;
+.L_x_2:
+        /*00c0*/                   VOTE.ANY R2, PT, PT ;
+        /*00d0*/                   WARPSYNC R2 ;
+        /*00e0*/                   VOTE.ANY R8, PT, PT ;
+        /*00f0*/                   POPC R9, R8 ;
+        /*0100*/                   IMAD R2, R7, 0x4, R6 ;
+        /*0110*/                   IADD3 R6, PT, PT, R6, 0x1, RZ ;
+        /*0120*/                   IMAD R3, R2, 0x20, R11 ;
+        /*0130*/                   ISETP.GE.AND P0, PT, R6, R0, PT ;
+        /*0140*/                   IMAD.WIDE R2, R3, 0x4, R4 ;
+        /*0150*/                   STG.E desc[UR4][R2.64], R9 ;
+        /*0160*/              @!P0 BRA `(.L_x_2) ;
+.L_x_1:
+        /*0170*/                   BSYNC B0 ;
+.L_x_0:
+        /*0180*/                   IADD3 R7, PT, PT, R7, 0x1, RZ ;
+        /*0190*/                   ISETP.GE.U32.AND P0, PT, R7, R0, PT ;
+        /*01a0*/              @!P0 BRA `(.L_x_3) ;
+        /*01b0*/                   EXIT ;
+.L_x_4:
+        /*01c0*/                   BRA `(.L_x_4);
+        /*01d0*/                   NOP;
+        /*01e0*/                   NOP;
+        /*01f0*/                   NOP;
+        /*0200*/                   NOP;
+        /*0210*/                   NOP;
+        /*0220*/                   NOP;
+        /*0230*/                   NOP;
+        /*0240*/                   NOP;
+        /*0250*/                   NOP;
+        /*0260*/                   NOP;
+        /*0270*/                   NOP;
+.L_x_36:
+
+
+//--------------------- .text.kernel_plain        --------------------------
+	.section	.text.kernel_plain,"ax",@progbits
+	.align	128
+        .global         kernel_plain
+        .type           kernel_plain,@function
+        .size           kernel_plain,(.L_x_37 - kernel_plain)
+        .other          kernel_plain,@"STO_CUDA_ENTRY STV_DEFAULT"
+kernel_plain:
+.text.kernel_plain:
+        /*0000*/                   LDC R1, c[0x0][0x37c] ;
+        /*0010*/                   S2R R10, SR_TID.X ;
+        /*0020*/                   IMAD.MOV.U32 R9, RZ, RZ, 0x2 ;
+        /*0030*/                   LDCU.64 UR4, c[0x0][0x358] ;
+        /*0040*/                   IMAD.MOV.U32 R7, RZ, RZ, RZ ;
+        /*0050*/                   ISETP.GE.AND P0, PT, R10.reuse, 0x10, PT ;
+        /*0060*/                   IADD3 R6, PT, PT, R10, 0x60, RZ ;
+        /*0070*/                   SEL R9, R9, 0x4, !P0 ;
+        /*0080*/                   IADD3 R0, PT, PT, R9.reuse, -0x1, RZ ;
+        /*0090*/                   LOP3.LUT R8, R9, 0x2, RZ, 0xc0, !PT ;
+        /*00a0*/                   ISETP.GE.U32.AND P1, PT, R0, 0x3, PT ;
+        /*00b0*/                   IMAD.IADD R0, R8, 0x1, -R9 ;
+.L_x_16:
+        /*00c0*/                   BSSY B0, `(.L_x_5) ;
+        /*00d0*/                   IMAD.MOV.U32 R11, RZ, RZ, RZ ;
+        /*00e0*/              @!P1 BRA `(.L_x_6) ;
+        /*00f0*/                   LDC.64 R2, c[0x0][0x380] ;
+        /*0100*/                   IMAD R12, R7, 0x80, R6 ;
+        /*0110*/                   IMAD.MOV.U32 R11, RZ, RZ, RZ ;
+.L_x_11:
+        /*0120*/                   VOTE.ANY R4, PT, PT ;
+        /*0130*/                   R2UR UR6, R4 ;
+        /*0140*/                   BRA.DIV UR6, `(.L_x_7) ;
+        /*0150*/                   VOTE.ANY R13, PT, PT ;
+.L_x_19:
+        /*0160*/                   POPC R13, R13 ;
+        /*0170*/                   IADD3 R5, PT, PT, R12, -0x60, RZ ;
+        /*0180*/                   VOTE.ANY R14, PT, PT ;
+        /*0190*/                   IMAD.WIDE R4, R5, 0x4, R2 ;
+        /*01a0*/                   R2UR UR6, R14 ;
+        /*01b0*/                   STG.E desc[UR4][R4.64], R13 ;
+        /*01c0*/                   BRA.DIV UR6, `(.L_x_8) ;
+        /*01d0*/                   VOTE.ANY R14, PT, PT ;
+.L_x_22:
+        /*01e0*/                   POPC R13, R14 ;
+        /*01f0*/                   VOTE.ANY R15, PT, PT ;
+        /*0200*/                   R2UR UR6, R15 ;
+        /*0210*/                   STG.E desc[UR4][R4.64+0x80], R13 ;
+        /*0220*/                   BRA.DIV UR6, `(.L_x_9) ;
+        /*0230*/                   VOTE.ANY R15, PT, PT ;
+.L_x_25:
+        /*0240*/                   POPC R15, R15 ;
+        /*0250*/                   VOTE.ANY R13, PT, PT ;
+        /*0260*/                   R2UR UR6, R13 ;
+        /*0270*/                   STG.E desc[UR4][R4.64+0x100], R15 ;
+        /*0280*/                   BRA.DIV UR6, `(.L_x_10) ;
+        /*0290*/                   VOTE.ANY R13, PT, PT ;
+.L_x_28:
+        /*02a0*/                   POPC R13, R13 ;
+        /*02b0*/                   IADD3 R11, PT, PT, R11, 0x4, RZ ;
+        /*02c0*/                   IADD3 R12, PT, PT, R12, 0x80, RZ ;
+        /*02d0*/                   IMAD.IADD R14, R0, 0x1, R11 ;
+        /*02e0*/                   ISETP.NE.AND P0, PT, R14, RZ, PT ;
+        /*02f0*/                   STG.E desc[UR4][R4.64+0x180], R13 ;
+        /*0300*/               @P0 BRA `(.L_x_11) ;
+.L_x_6:
+        /*0310*/                   BSYNC B0 ;
+.L_x_5:
+        /*0320*/                   ISETP.NE.AND P0, PT, R8, RZ, PT ;
+        /*0330*/                   BSSY B0, `(.L_x_12) ;
+        /*0340*/              @!P0 BRA `(.L_x_13) ;
+        /*0350*/                   VOTE.ANY R2, PT, PT ;
+        /*0360*/                   IMAD R11, R7, 0x4, R11 ;
+        /*0370*/                   R2UR UR6, R2 ;
+        /*0380*/                   IMAD R11, R11, 0x20, R10 ;
+        /*0390*/                   BRA.DIV UR6, `(.L_x_14) ;
+        /*03a0*/                   VOTE.ANY R12, PT, PT ;
+.L_x_31:
+        /*03b0*/                   LDC.64 R4, c[0x0][0x380] ;
+        /*03c0*/                   POPC R13, R12 ;
+        /*03d0*/                   VOTE.ANY R14, PT, PT ;
+        /*03e0*/                   R2UR UR6, R14 ;
+        /*03f0*/                   IMAD.WIDE R2, R11.reuse, 0x4, R4 ;
+        /*0400*/                   IADD3 R11, PT, PT, R11, 0x20, RZ ;
+        /*0410*/                   STG.E desc[UR4][R2.64], R13 ;
+        /*0420*/                   BRA.DIV UR6, `(.L_x_15) ;
+        /*0430*/                   VOTE.ANY R14, PT, PT ;
+.L_x_34:
+        /*0440*/                   POPC R13, R14 ;
+        /*0450*/                   IMAD.WIDE R2, R11, 0x4, R4 ;
+        /*0460*/                   STG.E desc[UR4][R2.64], R13 ;
+.L_x_13:
+        /*0470*/                   BSYNC B0 ;
+.L_x_12:
+        /*0480*/                   IADD3 R7, PT, PT, R7, 0x1, RZ ;
+        /*0490*/                   ISETP.GE.U32.AND P0, PT, R7, R9, PT ;
+        /*04a0*/              @!P0 BRA `(.L_x_16) ;
+        /*04b0*/                   EXIT ;
+.L_x_7:
+        /*04c0*/                   BSSY B1, `(.L_x_17) ;
+        /*04d0*/                   PLOP3.LUT P0, PT, PT, PT, PT, 0x80, 0x8 ;
+        /*04e0*/                   IMAD.MOV.U32 R14, RZ, RZ, R4 ;
+        /*04f0*/                   WARPSYNC.COLLECTIVE R14, `(.L_x_18) ;
+        /*0500*/                   VOTE.ANY R14, PT, P0 ;
+        /*0510*/                   ENDCOLLECTIVE ;
+.L_x_18:
+        /*0520*/                   BSYNC B1 ;
+.L_x_17:
+        /*0530*/                   IMAD.MOV.U32 R13, RZ, RZ, R14 ;
+        /*0540*/                   BRA `(.L_x_19) ;
+.L_x_8:
+        /*0550*/                   BSSY B1, `(.L_x_20) ;
+        /*0560*/                   PLOP3.LUT P0, PT, PT, PT, PT, 0x80, 0x8 ;
+        /*0570*/                   WARPSYNC.COLLECTIVE R14, `(.L_x_21) ;
+        /*0580*/                   VOTE.ANY R14, PT, P0 ;
+        /*0590*/                   ENDCOLLECTIVE ;
+.L_x_21:
+        /*05a0*/                   BSYNC B1 ;
+.L_x_20:
+        /*05b0*/                   BRA `(.L_x_22) ;
+.L_x_9:
+        /*05c0*/                   BSSY B1, `(.L_x_23) ;
+        /*05d0*/                   PLOP3.LUT P0, PT, PT, PT, PT, 0x80, 0x8 ;
+        /*05e0*/                   IMAD.MOV.U32 R14, RZ, RZ, R15 ;
+        /*05f0*/                   WARPSYNC.COLLECTIVE R14, `(.L_x_24) ;
+        /*0600*/                   VOTE.ANY R14, PT, P0 ;
+        /*0610*/                   ENDCOLLECTIVE ;
+.L_x_24:
+        /*0620*/                   BSYNC B1 ;
+.L_x_23:
+        /*0630*/                   IMAD.MOV.U32 R15, RZ, RZ, R14 ;
+        /*0640*/                   BRA `(.L_x_25) ;
+.L_x_10:
+        /*0650*/                   BSSY B1, `(.L_x_26) ;
+        /*0660*/                   PLOP3.LUT P0, PT, PT, PT, PT, 0x80, 0x8 ;
+        /*0670*/                   IMAD.MOV.U32 R14, RZ, RZ, R13 ;
+        /*0680*/                   WARPSYNC.COLLECTIVE R14, `(.L_x_27) ;
+        /*0690*/                   VOTE.ANY R14, PT, P0 ;
+        /*06a0*/                   ENDCOLLECTIVE ;
+.L_x_27:
+        /*06b0*/                   BSYNC B1 ;
+.L_x_26:
+        /*06c0*/                   IMAD.MOV.U32 R13, RZ, RZ, R14 ;
+        /*06d0*/                   BRA `(.L_x_28) ;
+.L_x_14:
+        /*06e0*/                   BSSY B1, `(.L_x_29) ;
+        /*06f0*/                   PLOP3.LUT P0, PT, PT, PT, PT, 0x80, 0x8 ;
+        /*0700*/                   IMAD.MOV.U32 R14, RZ, RZ, R2 ;
+        /*0710*/                   WARPSYNC.COLLECTIVE R14, `(.L_x_30) ;
+        /*0720*/                   VOTE.ANY R14, PT, P0 ;
+        /*0730*/                   ENDCOLLECTIVE ;
+.L_x_30:
+        /*0740*/                   BSYNC B1 ;
+.L_x_29:
+        /*0750*/                   IMAD.MOV.U32 R12, RZ, RZ, R14 ;
+        /*0760*/                   BRA `(.L_x_31) ;
+.L_x_15:
+        /*0770*/                   BSSY B1, `(.L_x_32) ;
+        /*0780*/                   PLOP3.LUT P0, PT, PT, PT, PT, 0x80, 0x8 ;
+        /*0790*/                   WARPSYNC.COLLECTIVE R14, `(.L_x_33) ;
+        /*07a0*/                   VOTE.ANY R14, PT, P0 ;
+        /*07b0*/                   ENDCOLLECTIVE ;
+.L_x_33:
+        /*07c0*/                   BSYNC B1 ;
+.L_x_32:
+        /*07d0*/                   BRA `(.L_x_34) ;
+.L_x_35:
+        /*07e0*/                   BRA `(.L_x_35);
+        /*07f0*/                   NOP;
+        /*0800*/                   NOP;
+        /*0810*/                   NOP;
+        /*0820*/                   NOP;
+        /*0830*/                   NOP;
+        /*0840*/                   NOP;
+        /*0850*/                   NOP;
+        /*0860*/                   NOP;
+        /*0870*/                   NOP;
+.L_x_37:
+
+
+//--------------------- SYMBOLS --------------------------
+
+	.type		.nv.reservedSmem.offset0,@object
+	.size		.nv.reservedSmem.offset0,0x4

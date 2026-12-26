@@ -1,0 +1,64 @@
+#pragma once
+#include <initializer_list>
+#include <array>
+
+namespace std {
+template <class T> struct vector{
+  typedef T* iterator;
+  typedef const T* const_iterator;
+  vector();
+  vector(std::initializer_list<T> initList);
+
+  vector(size_t n);
+  vector(size_t n, const T& value);
+  vector(const vector&);
+  template <class It> vector(It first, It last);
+  const T& operator[]( size_t pos ) const;
+  T& operator[]( size_t pos );
+  T* data() noexcept;
+  const T* data() const noexcept;
+  void push_back(const T&);
+  void push_back(T&&);
+  template <class... Args> T& emplace_back(Args&&...);
+  template <class... Args> iterator emplace(iterator pos, Args&&...);
+  void pop_back();
+  void clear();
+  void resize(size_t n);
+  void resize(size_t n, const T& value);
+  void reserve(size_t n);
+  bool empty() const noexcept;
+  size_t size() const noexcept;
+  size_t capacity() const noexcept;
+  T& front();
+  const T& front() const;
+  T& back();
+  const T& back() const;
+  T* begin() noexcept;
+  T* end() noexcept;
+  const_iterator begin() const noexcept;
+  const_iterator end() const noexcept;
+  const_iterator cbegin() const noexcept;
+  const_iterator cend() const noexcept;
+  T* rbegin() noexcept;
+  T* rend() noexcept;
+  iterator erase(iterator pos);
+  iterator erase(iterator first, iterator last);
+  iterator insert(iterator pos, const T& value);
+  iterator insert(iterator pos, T&& value);
+  iterator insert(iterator pos, size_t count, const T& value);
+  template <class It> iterator insert(iterator pos, It first, It last);
+  iterator insert(iterator pos, std::initializer_list<T> ilist);
+  T& at(size_t pos);
+  const T& at(size_t pos) const;
+  void assign(size_t n, const T& value);
+  template <class It> void assign(It first, It last);
+  void swap(vector& other);
+  void shrink_to_fit();
+};
+template <class T> bool operator==(const vector<T>&, const vector<T>&);
+template <class T> bool operator!=(const vector<T>&, const vector<T>&);
+template <class T> bool operator<(const vector<T>&, const vector<T>&);
+template <class T> bool operator>(const vector<T>&, const vector<T>&);
+template <class T> bool operator<=(const vector<T>&, const vector<T>&);
+template <class T> bool operator>=(const vector<T>&, const vector<T>&);
+}

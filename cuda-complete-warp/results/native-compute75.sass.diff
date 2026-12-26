@@ -1,0 +1,95 @@
+--- native-compute75.offline-sm110.sass
++++ native-compute75.driver-link.sass
+@@ -24,7 +24,7 @@
+         /*0080*/                   BSSY B0, `(.L_x_0) ;
+         /*0090*/              @!P0 BRA `(.L_x_1) ;
+         /*00a0*/                   LDC.64 R4, c[0x0][0x380] ;
+-        /*00b0*/                   IMAD.MOV.U32 R6, RZ, RZ, RZ ;
++        /*00b0*/                   HFMA2 R6, -RZ, RZ, 0, 0 ;
+ .L_x_2:
+         /*00c0*/                   VOTE.ANY R2, PT, PT ;
+         /*00d0*/                   WARPSYNC R2 ;
+@@ -83,11 +83,11 @@
+         /*00b0*/                   IMAD.IADD R0, R8, 0x1, -R9 ;
+ .L_x_16:
+         /*00c0*/                   BSSY B0, `(.L_x_5) ;
+-        /*00d0*/                   IMAD.MOV.U32 R11, RZ, RZ, RZ ;
++        /*00d0*/                   HFMA2 R11, -RZ, RZ, 0, 0 ;
+         /*00e0*/              @!P1 BRA `(.L_x_6) ;
+         /*00f0*/                   LDC.64 R2, c[0x0][0x380] ;
+-        /*0100*/                   IMAD R12, R7, 0x80, R6 ;
+-        /*0110*/                   IMAD.MOV.U32 R11, RZ, RZ, RZ ;
++        /*0100*/                   LEA R12, R7, R6, 0x7 ;
++        /*0110*/                   MOV R11, RZ ;
+ .L_x_11:
+         /*0120*/                   VOTE.ANY R4, PT, PT ;
+         /*0130*/                   R2UR UR6, R4 ;
+@@ -160,14 +160,14 @@
+ .L_x_7:
+         /*04c0*/                   BSSY B1, `(.L_x_17) ;
+         /*04d0*/                   PLOP3.LUT P0, PT, PT, PT, PT, 0x80, 0x8 ;
+-        /*04e0*/                   IMAD.MOV.U32 R14, RZ, RZ, R4 ;
++        /*04e0*/                   MOV R14, R4 ;
+         /*04f0*/                   WARPSYNC.COLLECTIVE R14, `(.L_x_18) ;
+         /*0500*/                   VOTE.ANY R14, PT, P0 ;
+         /*0510*/                   ENDCOLLECTIVE ;
+ .L_x_18:
+         /*0520*/                   BSYNC B1 ;
+ .L_x_17:
+-        /*0530*/                   IMAD.MOV.U32 R13, RZ, RZ, R14 ;
++        /*0530*/                   MOV R13, R14 ;
+         /*0540*/                   BRA `(.L_x_19) ;
+ .L_x_8:
+         /*0550*/                   BSSY B1, `(.L_x_20) ;
+@@ -182,38 +182,38 @@
+ .L_x_9:
+         /*05c0*/                   BSSY B1, `(.L_x_23) ;
+         /*05d0*/                   PLOP3.LUT P0, PT, PT, PT, PT, 0x80, 0x8 ;
+-        /*05e0*/                   IMAD.MOV.U32 R14, RZ, RZ, R15 ;
++        /*05e0*/                   MOV R14, R15 ;
+         /*05f0*/                   WARPSYNC.COLLECTIVE R14, `(.L_x_24) ;
+         /*0600*/                   VOTE.ANY R14, PT, P0 ;
+         /*0610*/                   ENDCOLLECTIVE ;
+ .L_x_24:
+         /*0620*/                   BSYNC B1 ;
+ .L_x_23:
+-        /*0630*/                   IMAD.MOV.U32 R15, RZ, RZ, R14 ;
++        /*0630*/                   MOV R15, R14 ;
+         /*0640*/                   BRA `(.L_x_25) ;
+ .L_x_10:
+         /*0650*/                   BSSY B1, `(.L_x_26) ;
+         /*0660*/                   PLOP3.LUT P0, PT, PT, PT, PT, 0x80, 0x8 ;
+-        /*0670*/                   IMAD.MOV.U32 R14, RZ, RZ, R13 ;
++        /*0670*/                   MOV R14, R13 ;
+         /*0680*/                   WARPSYNC.COLLECTIVE R14, `(.L_x_27) ;
+         /*0690*/                   VOTE.ANY R14, PT, P0 ;
+         /*06a0*/                   ENDCOLLECTIVE ;
+ .L_x_27:
+         /*06b0*/                   BSYNC B1 ;
+ .L_x_26:
+-        /*06c0*/                   IMAD.MOV.U32 R13, RZ, RZ, R14 ;
++        /*06c0*/                   MOV R13, R14 ;
+         /*06d0*/                   BRA `(.L_x_28) ;
+ .L_x_14:
+         /*06e0*/                   BSSY B1, `(.L_x_29) ;
+         /*06f0*/                   PLOP3.LUT P0, PT, PT, PT, PT, 0x80, 0x8 ;
+-        /*0700*/                   IMAD.MOV.U32 R14, RZ, RZ, R2 ;
++        /*0700*/                   MOV R14, R2 ;
+         /*0710*/                   WARPSYNC.COLLECTIVE R14, `(.L_x_30) ;
+         /*0720*/                   VOTE.ANY R14, PT, P0 ;
+         /*0730*/                   ENDCOLLECTIVE ;
+ .L_x_30:
+         /*0740*/                   BSYNC B1 ;
+ .L_x_29:
+-        /*0750*/                   IMAD.MOV.U32 R12, RZ, RZ, R14 ;
++        /*0750*/                   MOV R12, R14 ;
+         /*0760*/                   BRA `(.L_x_31) ;
+ .L_x_15:
+         /*0770*/                   BSSY B1, `(.L_x_32) ;
+@@ -241,5 +241,5 @@
+ 
+ //--------------------- SYMBOLS --------------------------
+ 
+-	.type		.nv.reservedSmem.offset0,@object
++	.type		.nv.reservedSmem.offset0,@"STT_CUDA_OBJECT"
+ 	.size		.nv.reservedSmem.offset0,0x4

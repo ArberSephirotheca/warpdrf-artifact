@@ -1,0 +1,4 @@
+# ggml fastdiv: rewrites (mulhi(n, mp) + n) >> L into n / d, where the
+# uint3 descriptor packs <mp, L, d> as <.x, .y, .z> (see init_fastdiv_values
+# in ggml-cuda/common.cuh). Holes are $-prefixed.
+(__umulhi($n, $fdv.x) +u $n) >>u $fdv.y => $n /u $fdv.z ; $fdv.z >=u 1

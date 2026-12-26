@@ -1,0 +1,6 @@
+conformance/results
+appendix
+**/.DS_Store
+**/__pycache__
+out
+.git

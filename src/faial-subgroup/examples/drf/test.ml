@@ -1,0 +1,606 @@
+open Stage0
+
+(* -------- Define the actual tests: ------------- *)
+
+let tests =
+  [
+    (* The example should be DRF *)
+    ("parse-gv.cu", [], 0);
+    (* Unless we override the parameters with something other than
+     what is in the source code. *)
+    ("parse-gv.cu", [ "--gridDim=3" ], 1);
+    (* This is the simplest data-race. *)
+    ("racy-saxpy.cu", [], 1);
+    (* Sanity check, make sure that the bit-vector logic works. *)
+    ("racy-saxpy.cu", [ "--logic"; "QF_AUFBV" ], 1);
+    (* This is the simplest data-race free example. *)
+    ("drf-saxpy.cu", [], 0);
+    (* The kernel contains constraints that makes it DRF: blockDim.{y,z}=1
+     and gridDim.{y,z}=1. *)
+    ("drf-saxpy.cu", [ "--all-dims"; "--all-levels" ], 0);
+    (* Same kernel as drf-saxpy.cu but without the in-source __assume()s:
+     racy under all-dims/all-levels because blockDim.{y,z} or gridDim.{y,z}
+     may exceed 1, allowing two threads to compute the same index. *)
+    ("drf-assume.cu", [ "--all-dims"; "--all-levels" ], 1);
+    (* Same kernel, but the missing __assume() constraints are injected via
+     the --assume CLI flag. Two assumptions are passed to verify that
+     --assume composes when repeated. *)
+    ( "drf-assume.cu",
+      [
+        "--all-dims";
+        "--all-levels";
+        "--assume";
+        "blockDim.y == 1 && blockDim.z == 1";
+        "--assume";
+        "gridDim.y == 1 && gridDim.z == 1";
+      ],
+      0 );
+    (* __builtin_assume(cond), clang's assumption builtin, is honoured as a
+       precondition like the __assume() stub: [tid < D] forces [tid % D == tid]
+       so each thread writes a distinct cell and the kernel is DRF. *)
+    ("drf-builtin-assume.cu", [], 0);
+    (* Same kernel without the __builtin_assume: with D free the prover picks
+       D = 1 and every thread aliases onto out[0], so it is racy. *)
+    ("racy-builtin-assume.cu", [], 1);
+    (* This example is only racy at the grid-level *)
+    ("racy-grid-level.cu", [], 0);
+    ("racy-grid-level.cu", [ "--grid-level" ], 1);
+    (* This is a data-race in a 2D shared array. *)
+    ("racy-2d.cu", [], 1);
+    (* This is a data-race on a shared scalar. *)
+    ("racy-shared-scalar.cu", [], 1);
+    (* A data-race in shared memory is invisible at the grid level. *)
+    ("racy-shared-scalar.cu", [ "--grid-level" ], 0);
+    (* A data-race free example that relies on top-level assignments. *)
+    ("drf-toplevel.cu", [], 0);
+    (* A data-race that occurs when analysis understand top-level assignments.
+     We ensure it's a data-race between threads 0 and 1. *)
+    ("racy-toplevel.cu", [ "--tid1"; "0"; "--tid2"; "1" ], 1);
+    (* Data-race free example *)
+    ("drf-shared-mem.cu", [], 0);
+    (* Shared memory *)
+    ("racy-shared-mem.cu", [], 1);
+    (* Shared memory in a device function *)
+    ("racy-shared-mem-2.cu", [], 1);
+    (* Data-race free example with array aliasing *)
+    ("drf-alias.cu", [], 0);
+    (* Data-race free example with array aliasing *)
+    ("racy-alias.cu", [], 1);
+    (* Data-race with atomics. *)
+    ("racy-atomics.cu", [], 1);
+    (* Atomic-3: atomicCAS winner-uniqueness. The hardware guarantees
+       at most one thread per address sees [old == SENTINEL], so the
+       conditional write at the same slot is DRF even when [loc]
+       could otherwise collide. *)
+    ("drf-cas-winner.cu", [], 0);
+    (* Negative companion: same kernel shape but the seed read is
+       plain (not atomicCAS), so no winner contract applies. *)
+    ("racy-cas-no-winner.cu", [], 1);
+    (* Atomic-2: atomicAdd unique-slot. Same-cell, nonzero literal
+       delta gives distinct return values across threads, so the
+       downstream slot write is DRF. *)
+    ("drf-atomicadd-slot.cu", [], 0);
+    (* Same contract for a negative literal delta. *)
+    ("drf-atomicadd-slot-neg.cu", [], 0);
+    (* Zero delta is excluded from the contract: every thread sees
+       the same returned value, so the downstream slot write
+       aliases. *)
+    ("racy-atomicadd-zero.cu", [], 1);
+    (* Per-thread counter cells: distinctness only holds when threads
+       atomic-mod the same address; with disjoint cells two threads
+       can both get return 0 and alias on the slot write. *)
+    ("racy-atomicadd-per-thread-counter.cu", [], 1);
+    (* A data-race that occurs when we have warp-concurrent semantics *)
+    ("racy-reduce.cu", [], 1);
+    (* Pre-Volta warp-synchronous halving reduction on a single warp:
+       racy under post-Volta independent thread scheduling, DRF under
+       --assume-warp-synch. *)
+    ("drf-warp-synch-reduce.cu", [ "--block-dim=32" ], 1);
+    ("drf-warp-synch-reduce.cu", [ "--block-dim=32"; "--assume-warp-synch" ], 0);
+    (* Negative companion: a cross-warp data race that must survive
+       --assume-warp-synch, since the implicit same-warp barrier does
+       not order threads in different warps. *)
+    ("racy-cross-warp.cu", [ "--block-dim=64"; "--assume-warp-synch" ], 1);
+    (* Subgroup kernels retain Faial's structured loop protocol for memory
+       analysis, so repeated workgroup barriers are matched by iteration. *)
+    ( "drf-subgroup-repeated-barrier.cu",
+      [ "--subgroup-size=32"; "--block-dim=32" ],
+      0 );
+    ( "drf-subgroup-repeated-syncwarp.cu",
+      [ "--subgroup-size=32"; "--block-dim=32" ],
+      0 );
+    (* The subgroup contract must retain the complete, loop-aligned memory
+       protocol even when the detector-only access filter is requested. *)
+    ( "racy-subgroup-repeated-barrier-sites.cu",
+      [ "--subgroup-size=32"; "--block-dim=32"; "--find-true-dr" ],
+      1 );
+    (* A data-race free example as long as the analysis understands typedefs. *)
+    ("drf-typedef.cu", [], 0);
+    (* The running example of CAV21 *)
+    ("racy-cav21.cu", [], 1);
+    (* The fixed running example of CAV21 *)
+    ("drf-cav21.cu", [], 0);
+    (* A racy example *)
+    ("racy-device.cu", [], 1);
+    (* A data-race that uses aliasing and templated arrays *)
+    ("racy-template-alias.cu", [], 1);
+    (* A data-race that uses aliasing and templated arrays *)
+    ("racy-template.cu", [], 1);
+    (* Conditional assignment to a scalar [flag] decides which of
+     two writes a thread issues. After [fix_assigns] hoists the
+     conditional [Assign] to a [Decl.unset] in the post-If Seq,
+     [encode_assigns] sees [flag] as a fresh free local from the
+     join point onward and the prover picks adversarial values
+     for [flag] per thread to surface the same-cell write between
+     adjacent threads. *)
+    ("racy-mutation.cu", [], 1);
+    (* Support for enumerates *)
+    ("drf-enum.cu", [], 0);
+    (* Support for anonymous enumerates named via typedef *)
+    ("drf-enum-typedef.cu", [], 0);
+    (* Support for enumerates *)
+    ("drf-enum-constraint.cu", [], 0);
+    (* Enum constants with a computed initializer: cu-to-json pre-folds
+     [(1 << 8)] and [ANTIALIAS + 1] into a ConstantExpr wrapped in an
+     ImplicitCastExpr/ParenExpr, which parse_init must unwrap to read
+     the folded value. *)
+    ("drf-enum-computed.cu", [], 0);
+    (* PredefinedExpr arguments (__FUNCTION__ / __func__ /
+     __PRETTY_FUNCTION__): cu-to-json resolves each to a string
+     constant, which parse_expr treats as an opaque unknown value
+     like any StringLiteral rather than rejecting with parse_exp. *)
+    ("drf-predefined-expr.cu", [], 0);
+    (* A [[maybe_unused]] attribute on a local variable emits an
+     UnusedAttr node in the VarDecl's inner list; parse_decl must drop
+     the attribute rather than treating it as an initializer. *)
+    ("drf-maybe-unused.cu", [], 0);
+    (* sizeof...(pack) in a dependent template body reaches the reader as
+     a SizeOfPackExpr, whose count is unknown until instantiation and is
+     read as an opaque unknown value. *)
+    ("drf-sizeof-pack.cu", [], 0);
+    (* A device function bound to a function-pointer template parameter
+     reaches the reader as a TemplateArgument carrying a FunctionDecl;
+     the argument is read by name (TArgDecl). *)
+    ("drf-template-fn-arg.cu", [], 0);
+    (* A generic lambda ([&](auto v){...}) invoked directly. Two things
+     must work: the LambdaExpr reader descends through the
+     FunctionTemplateDecl that wraps a generic lambda's operator(), and
+     Lift_lambdas rewrites the operator() call site (a CXXOperatorCallExpr
+     whose first argument is the closure) to the synthetic kernel so the
+     body's accesses are analysed. Here the body writes [d[v]] with v the
+     per-thread argument, so each thread writes a distinct cell: DRF. *)
+    ("drf-generic-lambda.cu", [], 0);
+    (* A block-scope namespace alias ([namespace a = b;] inside a kernel
+     body) is a NamespaceAliasDecl in the DeclStmt, which has no [type]
+     and no runtime effect; parse_decl skips it rather than failing on
+     the missing field. *)
+    ("drf-namespace-alias.cu", [], 0);
+    (* A block-scope using-declaration ([using foo::bar;]) is a UsingDecl
+     with no [type], from the same no-runtime-effect family; parse_decl
+     skips any typeless block-scope decl. *)
+    ("drf-using-decl.cu", [], 0);
+    (* Same lambda shape but the body writes [d[0]] from every thread, so
+     the invocation collides: racy. Pinning that the lambda body is
+     actually analysed, not dropped (a dropped body would false-negative
+     as DRF). *)
+    ("racy-generic-lambda.cu", [], 1);
+    (* Aliasing using shared memory (example 1) *)
+    ("racy-alias-shmem1.cu", [], 1);
+    (* Aliasing using shared memory (example 1) *)
+    ("racy-alias-shmem2.cu", [], 1);
+    (* Aliasing using shared memory (example 1) *)
+    ("racy-alias-shmem3.cu", [], 1);
+    (* Aliasing with increment *)
+    ("racy-alias-assign.cu", [], 1);
+    (* Array accesses of local memory should not introduce data-races. *)
+    ("drf-local-array.cu", [], 0);
+    (* Check support for macros *)
+    ("macro.cu", [ "-DMACRO=" ], 0);
+    ("macro.cu", [ "-DMACRO=+ 0" ], 0);
+    ("macro.cu", [ "-DMACRO=+ 1" ], 1);
+    (* data-race *)
+    ("macro.cu", [ "-DMACRO" ], 2);
+    (* expands to 1, which is a syntax error *)
+    ("macro.cu", [], 2);
+    (* syntax error if the macro is not defined *)
+    (* A conditional break is inferred as an assertion *)
+    ("drf-assert-loop.cu", [], 0);
+    (* Two calls to a forward-declared [__device__ unsigned int
+     get(int)] must each produce a distinct unknown-valued local.
+     The [__uniform_int] asserts pin both as thread-uniform, so
+     the race witness picks adversarial values that make
+     [y[i + offset1]] and [y[i + offset2]] coincide across two
+     threads. *)
+    ("racy-funcion-call-unknowns.cu", [], 1);
+    (* Bug from generating unknowns from a kernel call *)
+    ("racy-kernel-calls-return.cu", [], 1);
+    (* (int j = 0; j < n; j++) *)
+    ("drf-loop1.cu", [], 0);
+    (* (int j = n; j >= 0; j--) *)
+    ("drf-loop2.cu", [], 0);
+    (* (int i = 0; i <= 4; i++) *)
+    ("drf-loop3.cu", [], 0);
+    (* (int i = 4; i - k; i++) *)
+    ("drf-loop4.cu", [], 0);
+    (* (int j = n; j > 0; j--) *)
+    ("drf-loop5.cu", [], 0);
+    (* (int j = 1; j + k < n; j++) *)
+    ("drf-loop6.cu", [], 0);
+    (* Literal-stride [+= blockDim.x * 2] loop with a [/ 2]
+     access mirroring a [(half2* )src] cast. Drives
+     [Range.normalize] / [Unsynced.normalize_loops]: the modulo
+     stride constraint [(y - 2*tid) % 128 == 0] would otherwise
+     combine with [y / 2] into a goal Z3's non-linear-int tactic
+     cannot decide; normalization substitutes the iteration
+     variable by [2*tid + 128*q] and the goal becomes linear in
+     [(tid, q)]. *)
+    ("drf-loop-stride-half-cast.cu", [ "--all-dims"; "--assume-dims" ], 0);
+    (* Body-top affine induction: [int base = tid; for (...) {
+     access(base); base += stride; }]. Each thread writes its own
+     column. The body-top [base += stride] is harvested into
+     [other_incs] and [extract_incs] prepends a closed-form
+     [Decl base = iters * stride + base_init] shadow at the top
+     of the loop body; the original [Assign] stays in place and
+     mutates the shadow within each iteration. *)
+    ("drf-loop-body-induct.cu", [], 0);
+    (* Same pattern as above, but the [base += stride] sits in
+     the middle of the body — followed by an unrelated per-thread
+     write. The harvest fires regardless of position, since the
+     shadow gives every iteration the right value via the
+     substitution encoder. *)
+    ("drf-loop-body-induct-mid.cu", [], 0);
+    (* Two sequential loops sharing a body-mutated induction
+     variable: the first loop's exit value of [base] is propagated
+     to the second loop via [For.post_for_assigns] (final-value
+     replacement, SCEV-style). Without that propagation the second
+     loop's shadow would start from [base]'s pre-first-loop value,
+     and Z3 would witness a fake cross-loop same-column collision. *)
+    ("drf-loop-body-induct-final-value.cu", [], 0);
+    (* (int j = 0; j <= n; j++) *)
+    ("racy-loop1.cu", [ "-p"; "n=0"; "--index=[0]" ], 1);
+    (* (int j = n; j >= 0; j--) *)
+    ("racy-loop2.cu", [ "-p"; "n=1"; "--index=[1]" ], 1);
+    (* the comma operator *)
+    ("racy-comma.cu", [], 1);
+    (* the comma operator *)
+    ("drf-comma.cu", [], 0);
+    (* index of a templated type *)
+    ("drf-template-index.cu", [], 0);
+    (* Each launch of a templated kernel produces its own specialisation
+     alongside the primary template; every specialisation must be
+     parsed as a separate kernel, not collapsed into the primary. *)
+    ("drf-template-instances.cu", [], 0);
+    (* A read hoisted out of a ?: keeps the ternary condition as a guard,
+     so the guarded read of s[tid] stays disjoint from the write to
+     s[tid-1]; without the guard the read is unconditional and races. *)
+    ("drf-ternary-guarded-read.cu", [], 0);
+    (* Variadic-template kernel: the [vals...] parameter-pack expansion
+     in the primary template body must be preserved through parsing
+     rather than collapsed away. *)
+    ("drf-template-pack.cu", [], 0);
+    (* Variadic-template kernel with explicit launches generating
+     [variadic<int>] and [variadic<int, int>] specialisations. The
+     resolved template arguments must reach faial as a pack-shaped
+     TemplateArgument whose elements are the individual concrete
+     types. *)
+    ("drf-template-pack-instances.cu", [], 0);
+    (* Templated kernel writing [Traits<T>::value] to a single shared
+     index from every thread. With no explicit launch, the primary
+     template body is parsed and the qualified dependent reference
+     reaches the analyser as a [DependentScopeRef] rather than
+     collapsing to RecoveryExpr. *)
+    ("racy-template-dep-scope.cu", [], 1);
+    (* Launch metadata: one [<<<grid, block>>>] launch with host-side
+     dim3 locals and a templated kernel argument. The LaunchParam node
+     emitted alongside the AST must parse without disturbing the
+     kernel-level DRF analysis. *)
+    ("drf-launch-param.cu", [], 0);
+    (* --assume-launch must rescue an under-constrained kernel that is
+     racy when blockDim/gridDim's [y]/[z] axes are free: synthesising
+     the launch's [dim3((n+255)/256)] / [dim3(256)] pins the unused
+     axes to 1 via [assert(...)] in the pseudo-kernel body. *)
+    ( "drf-launch-rescue.cu",
+      [ "--all-dims"; "--all-levels"; "--assume-launch" ],
+      0 );
+    (* Two distinct launches of the same templated kernel must each
+     produce their own pseudo-kernel and analyse independently with
+     the launch's concrete dims. *)
+    ( "drf-launch-multi.cu",
+      [ "--all-dims"; "--all-levels"; "--assume-launch" ],
+      0 );
+    (* Negative control: a kernel that races regardless of launch
+     dims (every thread writes [out[0]]) stays racy under
+     [--assume-launch] — pinning blockDim doesn't suppress real
+     races. *)
+    ( "racy-launch-mismatch.cu",
+      [ "--all-dims"; "--all-levels"; "--assume-launch" ],
+      1 );
+    (* A scalar kernel arg supplied by a non-Ident launch-site
+     expression (here [params[0]]). The launch-arg resolver folds
+     the array-subscript into a fresh uniform pseudo-parameter so
+     the formal stays block-uniform; analyses DRF. Without the
+     resolver, this would false-positive racy because the launch
+     arg surfaces as a per-thread @AccessState. *)
+    ( "drf-launch-complex-arg.cu",
+      [ "--all-dims"; "--all-levels"; "--assume-launch" ],
+      0 );
+    (* A scalar kernel arg fed by a [const int N = 256] host
+     variable that c-to-json const-folds to its literal value at
+     the launch site. The resolver passes literals through as
+     [Const] so the inliner substitutes the kernel formal with
+     [256] directly. Without pass-through, the formal stays
+     unbound and Z3 picks an adversarial witness, false-positive
+     reporting racy on a kernel where every (blockIdx.x,
+     threadIdx.x) pair writes a distinct address. *)
+    ( "drf-launch-const-arg.cu",
+      [ "--all-dims"; "--all-levels"; "--assume-launch" ],
+      0 );
+    (* A structured-binding variable ([const auto [slot, token] = ...])
+     passed as a scalar launch argument. The launch-arg walk reads the
+     [slot] reference, whose [DeclRefExpr] resolves to a [BindingDecl];
+     that decl kind is read like a [VarDecl]. Without it the launch
+     synthesis hits parse_exp and the whole file exits 2. *)
+    ("drf-launch-binding-arg.cu", [ "--all-dims"; "--assume-launch" ], 0);
+    (* Grid-arithmetic relation flowing transitively to a kernel
+     arg: launch picks [gridDim.x = imageW / 128]. The launch-arg
+     resolver passes the BinaryOp structure through verbatim
+     (Const path), so the assertion [gridDim.x == imageW / 128]
+     reaches Z3, which derives [imageW >= 128] transitively from
+     the existing [gridDim.x >= 1] preamble. Without
+     pass-through (when the resolver abstracts [imageW / 128]
+     into a fresh uniform), Z3 has no link between [gridDim.x]
+     and [imageW], witnesses [imageW < 128], and false-positive
+     reports racy. *)
+    ( "drf-launch-grid-arith.cu",
+      [ "--all-dims"; "--all-levels"; "--assume-launch" ],
+      0 );
+    (* Host-side guard ([if (n >= 256)]) enclosing the launch
+     reaches the analyser via c-to-json's [path_condition] slot;
+     the synth kernel lifts it into [assert(n >= 256)] alongside
+     the dim asserts. The kernel races without the bound (a
+     stride pattern: two threads in different blocks collide
+     when [n < blockDim.x]); with the lifted path condition Z3
+     rules out small [n] and the kernel verifies DRF. *)
+    ( "drf-launch-path-cond.cu",
+      [ "--all-dims"; "--all-levels"; "--assume-launch" ],
+      0 );
+    (* Host-side const-binding ([const int inum = N * 1024]) used
+     nested in the grid axis ([dim3(inum / 256)]) reaches the
+     analyser via c-to-json's [const_bindings] slot. The synth
+     kernel lifts each binding into a local [const int <name> =
+     <init>;] decl, which [d_to_imp] lowers to a definitional
+     binding in Imp. Combined with [assert(gridDim.x == inum /
+     256)] and [gridDim.x >= 1], Z3 derives [N >= 1] transitively
+     and the stride-pattern kernel verifies DRF. Without the
+     binding lift, [inum] is a free uniform with no tie to [N],
+     Z3 picks [N == 0], and the kernel false-positive reports
+     racy. *)
+    ( "drf-launch-const-binding.cu",
+      [ "--all-dims"; "--all-levels"; "--assume-launch" ],
+      0 );
+    (* Opaque-block launch: the launch supplies a struct field of
+     type [dim3] as the block dim, which cu-to-json wraps in a
+     copy-ctor [CXXConstructExpr] whose first arg is itself
+     [dim3]-typed. The launch-arg resolver does not decompose that
+     shape and emits no per-axis assert for [blockDim], leaving the
+     dims universally quantified under [--all-dims]. The kernel
+     writes via [atomicInc], DRF regardless of contention. Pins
+     that the "no constraint" output for opaque axes doesn't lose
+     legitimate DRF cases. *)
+    ( "drf-launch-opaque-block.cu",
+      [ "--all-dims"; "--all-levels"; "--assume-launch" ],
+      0 );
+    (* Opaque-block launch on a kernel whose index uses only
+     [threadIdx.x] and thus races when [blockDim.y]/[.z] can exceed
+     1. With the resolver emitting no constraint on the opaque
+     axes, [blockDim.y] stays free under [--all-dims] and Z3
+     witnesses a race between two threads differing on
+     [threadIdx.y]. A prior implementation fabricated
+     [blockDim.y == 1] / [blockDim.z == 1] for this case,
+     suppressing the race (false-negative DRF). *)
+    ( "racy-launch-opaque-block.cu",
+      [ "--all-dims"; "--all-levels"; "--assume-launch" ],
+      1 );
+    (* 2d array *)
+    ("drf-2d.cu", [], 0);
+    (* add support for side-effects (reads/writes) in the conditions as commas *)
+    ("drf-loop-comma-in-cond.cu", [], 0);
+    ("racy-loop-comma-in-cond.cu", [], 1);
+    (* support for inlining functions which return values *)
+    ("drf-inline-var.cu", [], 0);
+    (* Regression for a bug in [drf/lib/delinearize.ml]'s
+     [Expr.( - )] polynomial-subtraction primitive that mis-signed
+     remainder terms when delinearising indices containing
+     [Minus] subexpressions. The kernel shape mirrors the
+     per-layer loop of an in-place square matrix rotation. *)
+    ("drf-delin-rotate-bug.cu", [], 0);
+    (* A synchronized grid-stride loop whose start [idx = blockIdx.x *
+     blockDim.x + threadIdx.x] is thread-dependent, so the outer loop
+     variable is thread-varying in value even though the loop is
+     well-formed (uniform trip count). Under [--delin-algo cramer
+     --assume-delin], delinearization must classify that loop variable
+     as thread-varying, not uniform: otherwise the Flag shape inference
+     promotes it to an array dimension and drops it from the subscript,
+     so every thread appears to write the same cell and faial reports a
+     false race. *)
+    ( "drf-delin-gridstride.cu",
+      [
+        "--all-dims";
+        "--assume-dims";
+        "--assume-launch";
+        "--assume-delin";
+        "--delin-algo";
+        "cramer";
+      ],
+      0 );
+    (* Each thread writes to a unique cell of [arr]. The callee
+     [f] has a local [int i;] whose name collides with the
+     caller's [i]; faial-drf's parameter-substitution path under
+     the inliner had previously bound the formal [p] against the
+     alpha-renamed callee local instead of the call-site
+     [arr + i]. *)
+    ("drf-pointer-param-shadow.cu", [], 0);
+    (* Regression: [Imp.Scoped.Code.vars_distinct] must pick fresh
+     names that avoid binders living deeper in the body, not just the
+     names bound on the path from the root. A helper's parameter [i]
+     inlined into a kernel with a clashing local [i] once got renamed
+     to a fresh name that collided with a deeper binder, and the
+     resulting capture landed the access on the wrong local, reporting
+     a false race. *)
+    ( "drf-inline-rename-capture.cu",
+      [ "--all-dims"; "--all-levels"; "--assume-launch" ],
+      0 );
+    (* ensure that an aligned protocol remains aligned *)
+    ("drf-loop-aligned-1.cu", [], 0);
+    (* End-to-end smoke test for IntegerLiteral parsing of uint64
+     sentinels that exceed OCaml's 63-bit int — they must reach the
+     analyser as concrete two's-complement values, not the
+     [Int.max_int] fallback. *)
+    ("drf-uint64-sentinel.cu", [], 0);
+    (* C++11 range-based for over a fixed-size array: the bound is
+     extracted from the RangeStmt's qualType so the iteration
+     variable becomes [arr[__idx]] inside a bounded foreach,
+     instead of an unbounded Star. *)
+    ("drf-range-for.cu", [], 0);
+    (* C++ [while (auto i = n) { ...; i--; }]: clang emits a 3-item
+     [DeclStmt; cond; body] inner array. The parser lowers it to
+     [for (auto i = n; i; ) body], keeping [i] as the loop's own
+     binding; the step is inferred from [i--] in the body. *)
+    ("drf-while-decl.cu", [], 0);
+    (* Pointer parameter with [volatile T * const __restrict]
+     qualifier stack: c_type's pointer detection must normalise the
+     trailing qualifier soup so the parameter classifies as a
+     global array. Without normalisation, the parameter is
+     Unsupported and every access lowers to [skip], producing a
+     false-negative DRF on a kernel that races on every thread. *)
+    ("racy-qualified-pointer.cu", [], 1);
+  ]
+
+(* These are kernels that are being documented, but are
+   not currently being checked *)
+let unsupported : Fpath.t list =
+  [
+    "drf-warp.cu";
+    "racy-warp.cu";
+    "racy-device-ref.cu";
+    (* example where assignment is used as an expression, rather
+     than a statement *)
+    "drf-assign-exp.cu";
+    (* Data-race free requires understanding fields in parameters. *)
+    "drf-field-in-param.cu";
+    (* A racy example that uses structs *)
+    "racy-struct.cu";
+    (* A racy example that calls a device function without array as args *)
+    "racy-device-no-args.cu";
+  ]
+  |> List.map (fun x -> Fpath.(v "." / x))
+
+(* ---- Testing-specific code ----- *)
+
+(* Get the absolute path of the test binary *)
+let test_exe : Fpath.t = Fpath.(v Sys.executable_name |> normalize)
+
+(* Get the absolute path of the test binary *)
+let test_dir : Fpath.t = Fpath.(test_exe |> parent)
+
+(* Get the absolute path of the build directory *)
+let build_dir : Fpath.t = Fpath.(test_dir |> parent |> parent |> normalize)
+
+(* Get the absolute path of the root of our project *)
+let workspace_dir : Fpath.t = Fpath.(build_dir |> parent |> parent)
+
+(* Get the path of faial-drf *)
+let faial_drf_exe : Fpath.t = Fpath.(build_dir / "drf" / "bin" / "main.exe")
+
+let faial_drf ?(args = []) (fname : Fpath.t) : Subprocess.t =
+  Subprocess.make
+    (Fpath.to_string faial_drf_exe)
+    (args @ [ fname |> Fpath.to_string ])
+
+let used_files : Fpath.Set.t =
+  tests
+  (* get just the filenames as paths *)
+  |> List.map (fun (x, _, _) -> Fpath.(v "." / x))
+  (* convert to a set *)
+  |> Fpath.Set.of_list
+
+let missed_files (dir : Fpath.t) : Fpath.Set.t =
+  let all_cu_files : Fpath.Set.t =
+    dir |> Files.read_dir
+    |> List.filter (Fpath.has_ext ".cu")
+    |> Fpath.Set.of_list
+  in
+  let unsupported = Fpath.Set.of_list unsupported in
+  Fpath.Set.diff (Fpath.Set.diff all_cu_files used_files) unsupported
+
+let () =
+  let open Fpath in
+  print_endline "Checking examples for DRF:";
+  Unix.chdir (Fpath.to_string test_dir);
+  tests
+  |> List.iter (fun (filename, args, expected_status) ->
+      let str_args = if args = [] then "" else String.concat " " args ^ " " in
+      let bullet =
+        match expected_status with
+        | 0 -> "DRF:   "
+        | 1 -> "RACY:  "
+        | 2 -> "PARSE: "
+        | _ -> "?:     "
+      in
+      print_string (bullet ^ "faial-drf " ^ str_args ^ filename);
+      Stdlib.flush_all ();
+      let given = faial_drf ~args (v filename) |> Subprocess.run_split in
+      (if given.status = Unix.WEXITED expected_status then print_endline " ✔"
+       else
+         let exit_code = Subprocess.exit_code given.status |> string_of_int in
+         print_endline " ✘";
+         print_endline
+           "------------------------ OUTPUT ------------------------";
+         print_endline given.stdout;
+         print_endline given.stderr;
+         print_endline
+           ("ERROR: Expected return code "
+           ^ string_of_int expected_status
+           ^ " but got " ^ exit_code);
+         print_endline "";
+         (* Get the generated binary *)
+         let exe =
+           faial_drf_exe
+           |> Fpath.relativize ~root:workspace_dir
+           |> Option.value ~default:(Fpath.v "faial-drf")
+           |> Fpath.to_string
+         in
+         (* Get the path of the test file *)
+         let filename =
+           test_dir / filename
+           |> Fpath.relativize ~root:workspace_dir
+           |> Option.get |> Fpath.to_string
+         in
+         print_endline "Re-run file:";
+         print_endline
+           (" - " ^ exe ^ " " ^ String.concat " " (args @ [ filename ]));
+         let test_exe =
+           test_exe
+           |> Fpath.relativize ~root:workspace_dir
+           |> Option.get |> Fpath.to_string
+         in
+         print_endline "Re-run test:";
+         print_endline (" - dune exec " ^ test_exe);
+         exit 1);
+      Stdlib.flush_all ());
+  unsupported
+  |> List.iter (fun f ->
+      if not (Files.exists f) then (
+        print_endline ("Missing unsupported file: " ^ Fpath.to_string f);
+        exit 1)
+      else print_endline ("TODO:  " ^ Fpath.to_string f));
+  let missed = missed_files (v ".") in
+  if not (Fpath.Set.is_empty missed) then (
+    let missed =
+      missed |> Fpath.Set.to_list |> List.sort Fpath.compare
+      |> List.map Fpath.to_string |> String.concat " "
+    in
+    print_endline "";
+    print_endline ("ERROR: The following files are not being checked: " ^ missed);
+    exit (-1))
+  else ()

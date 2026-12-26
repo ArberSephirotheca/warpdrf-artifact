@@ -1,0 +1,11 @@
+--- complete-warp.compute75.ptx
++++ complete-warp.compute75-body.target-sm110.ptx
+@@ -7,7 +7,7 @@
+ //
+ 
+ .version 9.0
+-.target sm_75
++.target sm_110
+ .address_size 64
+ 
+ 	// .globl	kernel_plain

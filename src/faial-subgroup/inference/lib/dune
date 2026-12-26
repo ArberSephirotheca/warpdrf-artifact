@@ -1,0 +1,6 @@
+(include_subdirs qualified)
+
+(library
+  (name inference)
+  (libraries imp stage0 protocols))
+

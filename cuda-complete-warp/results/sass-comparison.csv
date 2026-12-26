@@ -1,0 +1,5 @@
+case,textually_identical
+native-compute75,no
+native-compute110,no
+compute75-body-target-sm110,no
+compute110-body-target-sm75,no

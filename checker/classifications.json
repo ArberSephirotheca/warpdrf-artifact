@@ -1,0 +1,228 @@
+{
+  "schema_version": 1,
+  "source_commit": "42fc243060709331ff9b158a9ed2cbe37219ae83",
+  "expected_cross_product": {
+    "memory_pass_participation_pass": 65,
+    "memory_pass_participation_alarm": 0,
+    "memory_alarm_participation_pass": 29,
+    "memory_alarm_participation_alarm": 1
+  },
+  "families": [
+    {
+      "id": "attention-vector-memory",
+      "name": "Vector-attention indexing",
+      "component": "Memory",
+      "cluster_ids": [
+        "memo-ggml-src-ggml-cuda-fattn-vec-cuh-flash-att-1f59c58dd1",
+        "memo-ggml-src-ggml-cuda-fattn-vec-cuh-flash-att-2aa257ce47",
+        "memo-ggml-src-ggml-cuda-fattn-vec-cuh-flash-att-3386b8eceb",
+        "memo-ggml-src-ggml-cuda-fattn-vec-cuh-flash-att-5840e4e09e",
+        "memo-ggml-src-ggml-cuda-fattn-vec-cuh-flash-att-78f1e39291",
+        "memo-ggml-src-ggml-cuda-fattn-vec-cuh-flash-att-871b74089a",
+        "memo-ggml-src-ggml-cuda-fattn-vec-cuh-flash-att-8f1d32a3e8",
+        "memo-ggml-src-ggml-cuda-fattn-vec-cuh-flash-att-91b3b18a8b",
+        "memo-ggml-src-ggml-cuda-fattn-vec-cuh-flash-att-91d550812e",
+        "memo-ggml-src-ggml-cuda-fattn-vec-cuh-flash-att-f6f0d94c61"
+      ],
+      "root_cause": "Missing shared-slice and output-index injectivity facts.",
+      "classification": "False positive",
+      "validation": "Manual index checks show that KQ slices are disjoint or barrier ordered and that tid and block coordinates make the output stores injective.",
+      "repair": "Teach the analyzer the template geometry and pointer-slice separation.",
+      "governing_control": "Template bounds and block-uniform loop bounds in fattn-vec.cuh.",
+      "representative": "ggml/src/ggml-cuda/fattn-vec.cuh#flash_attn_ext_vec",
+      "paper_order": 1,
+      "paper": true
+    },
+    {
+      "id": "attention-tile-memory",
+      "name": "Tiled-attention ownership",
+      "component": "Memory",
+      "cluster_ids": [
+        "memo-ggml-src-ggml-cuda-fattn-tile-cuh-flash-at-397e4b4d6b",
+        "memo-ggml-src-ggml-cuda-fattn-tile-cuh-flash-at-5775991a69"
+      ],
+      "root_cause": "Missing warp-index and output-tile injectivity facts.",
+      "classification": "False positive",
+      "validation": "The Q_tmp write is performed by one lane for each distinct threadIdx.y slice; dst_meta is indexed by the block's output tile.",
+      "repair": "Expose the compile-time tile ownership relations to the solver.",
+      "governing_control": "threadIdx.x == 0 and threadIdx.y % np != 0.",
+      "representative": "ggml/src/ggml-cuda/fattn-tile.cuh#flash_attn_tile",
+      "paper_order": 2,
+      "paper": true
+    },
+    {
+      "id": "id-output-indexing",
+      "name": "ID output indexing",
+      "component": "Memory",
+      "cluster_ids": [
+        "memo-ggml-src-ggml-cuda-mmid-cu-mm-ids-helper-i-8e6c990545",
+        "memo-ggml-src-ggml-cuda-mmid-cu-mm-ids-helper-i-9e3b740324",
+        "memo-ggml-src-ggml-cuda-mmid-cu-mm-ids-helper-i-bb2c39629c"
+      ],
+      "root_cause": "The checker does not know that a full-warp reduction returns the same value to every lane.",
+      "classification": "False positive",
+      "validation": "Equating the reduction result across lanes makes the three output indices disjoint.",
+      "repair": "Model uniform full-warp reduction results.",
+      "governing_control": "The write_inverse output branches.",
+      "representative": "ggml/src/ggml-cuda/mmid.cu#mm_ids_helper@mmid_139",
+      "paper_order": 3,
+      "paper": true
+    },
+    {
+      "id": "duplicate-id-collision",
+      "name": "Duplicate-ID collision",
+      "component": "Memory",
+      "cluster_ids": [
+        "memo-ggml-src-ggml-cuda-mmid-cu-mm-ids-helper-d-c61c02e87f"
+      ],
+      "root_cause": "Duplicate input IDs can make two lanes write different values to the same shared entry.",
+      "classification": "Input-conditional",
+      "validation": "A duplicate-ID witness confirms the shared write collision; randomized unique-ID inputs do not reproduce it.",
+      "repair": "Require unique IDs or serialize colliding updates.",
+      "governing_control": "iex_used != -1.",
+      "representative": "ggml/src/ggml-cuda/mmid.cu#mm_ids_helper@mmid_139",
+      "paper_order": 9,
+      "paper": true
+    },
+    {
+      "id": "id-shared-memory-handoff",
+      "name": "ID shared-memory handoff",
+      "component": "Memory",
+      "cluster_ids": [
+        "memo-ggml-src-ggml-cuda-mmid-cu-mm-ids-helper-d-fae40668f1"
+      ],
+      "root_cause": "A shuffle coordinates register values but does not order the shared-memory write before the read.",
+      "classification": "Confirmed",
+      "validation": "The write/read handoff remains unordered even when input IDs are unique.",
+      "repair": "Add a warp memory barrier before the shared read or prove that the accesses cannot conflict.",
+      "governing_control": "iex_used != -1.",
+      "representative": "ggml/src/ggml-cuda/mmid.cu#mm_ids_helper@mmid_139",
+      "paper_order": 12,
+      "paper": true
+    },
+    {
+      "id": "mmvf-shared-partial-write",
+      "name": "MMVF shared-slot writes",
+      "component": "Memory",
+      "cluster_ids": [
+        "memo-ggml-src-ggml-cuda-mmvf-cu-mul-mat-vec-f-d-4109c2c05c",
+        "memo-ggml-src-ggml-cuda-mmvf-cu-mul-mat-vec-f-d-9eb9a57a66",
+        "memo-ggml-src-ggml-cuda-mmvf-cu-mul-mat-vec-f-d-c0aed00c58"
+      ],
+      "root_cause": "All lanes write one per-warp shared slot.",
+      "alarm_condition": "One warp performs 32 unordered writes to one shared slot.",
+      "classification": "Confirmed",
+      "validation": "For block_size greater than the warp width, all lanes execute buf_iw[tid/warp_size] = sumf after the warp reduction. One warp therefore performs 32 unordered writes to one location.",
+      "repair": "Guard each per-warp shared write with tid % warp_size == 0.",
+      "governing_control": "block_size > warp_size at mmvf.cu:316-323.",
+      "representative": "ggml/src/ggml-cuda/mmvf.cu#mul_mat_vec_f@mmvf_395_2",
+      "paper_order": 10,
+      "paper": true
+    },
+    {
+      "id": "group-normalization-buffer-reuse",
+      "name": "Shared reduction-buffer reuse",
+      "component": "Memory",
+      "cluster_ids": [
+        "memo-ggml-src-ggml-cuda-norm-cu-group-norm-f32--a3c5426a3f"
+      ],
+      "root_cause": "A second block reduction reuses the shared partial-sum buffer before every warp has finished reading it from the first reduction.",
+      "alarm_condition": "A later reduction write to s_sum can overlap an earlier reduction read.",
+      "classification": "Confirmed",
+      "validation": "With the 1024-thread launch, one warp can enter the next block_reduce call and overwrite s_sum while another warp still reads that buffer in the previous call.",
+      "repair": "Use separate shared buffers for the two reductions or add synchronization that orders the first read phase before the next write phase.",
+      "governing_control": "The consecutive block_reduce calls in group_norm_f32.",
+      "representative": "ggml/src/ggml-cuda/norm.cu#group_norm_f32@norm_300",
+      "paper_order": 11,
+      "paper": true
+    },
+    {
+      "id": "mxfp4-scatter-memory",
+      "name": "MXFP4 scatter ownership",
+      "component": "Memory",
+      "cluster_ids": [
+        "memo-ggml-src-ggml-cuda-quantize-cu-quantize-mm-4ccb56e65a",
+        "memo-ggml-src-ggml-cuda-quantize-cu-quantize-mm-932dae10d1"
+      ],
+      "root_cause": "The analyzer lacks lane-group ownership and inverse-map uniqueness.",
+      "classification": "Caller-discharged",
+      "validation": "Within a row, lane_in_group and lane_id_32 guards select unique metadata and packed-value writers. Scatter destinations are distinct under the caller's compact-row inverse-map invariant.",
+      "repair": "Import inverse-map uniqueness and model the lane-group guards.",
+      "governing_control": "lane_in_group == 0 or lane_id_32 == 0 inside the scatter loop.",
+      "representative": "ggml/src/ggml-cuda/quantize.cu#quantize_mmq_mxfp4@quantize_660",
+      "paper_order": 5,
+      "paper": true
+    },
+    {
+      "id": "q8-scatter-memory",
+      "name": "Q8 scatter ownership",
+      "component": "Memory",
+      "cluster_ids": [
+        "memo-ggml-src-ggml-cuda-quantize-cu-quantize-mm-29f5de4aef",
+        "memo-ggml-src-ggml-cuda-quantize-cu-quantize-mm-6bbfe60217",
+        "memo-ggml-src-ggml-cuda-quantize-cu-quantize-mm-7016b084b3",
+        "memo-ggml-src-ggml-cuda-quantize-cu-quantize-mm-a140707bd0",
+        "memo-ggml-src-ggml-cuda-quantize-cu-quantize-mm-d22c74f86e"
+      ],
+      "root_cause": "The analyzer lacks packed-field ownership and inverse-map uniqueness.",
+      "classification": "Caller-discharged",
+      "validation": "iqs assigns a distinct packed byte group to each lane and the metadata predicates select one lane. Across token blocks, the compact-row inverse map gives distinct ib values.",
+      "repair": "Import inverse-map uniqueness and lower packed fields to disjoint byte ranges.",
+      "governing_control": "iqs modulo guards inside the per-slot output loop.",
+      "representative": "ggml/src/ggml-cuda/quantize.cu#quantize_mmq_q8_1@quantize_588",
+      "paper_order": 6,
+      "paper": true
+    },
+    {
+      "id": "ssm-output-layout",
+      "name": "SSM output layout",
+      "component": "Memory",
+      "cluster_ids": [
+        "memo-ggml-src-ggml-cuda-ssm-scan-cu-ssm-scan-f3-a3112bcc5d"
+      ],
+      "root_cause": "The analyzer does not know that result and state regions are disjoint.",
+      "classification": "Caller-discharged",
+      "validation": "The two sites use y_warp below the state offset and s_warp at dst + s_off. The tensor layout supplied by the caller places the state region after the result region.",
+      "repair": "Carry the s_off region-separation contract into the kernel analysis.",
+      "governing_control": "lane-zero result store and lane-indexed state store.",
+      "representative": "ggml/src/ggml-cuda/ssm-scan.cu#ssm_scan_f32_group@ssm_scan_230",
+      "paper_order": 7,
+      "paper": true
+    },
+    {
+      "id": "moe-selection-memory",
+      "name": "MoE post-bias NaN",
+      "component": "Memory",
+      "cluster_ids": [
+        "memo-ggml-src-ggml-cuda-topk-moe-cu-topk-moe-cu-fae9f8d348"
+      ],
+      "root_cause": "NaN-sensitive lane disagreement after bias addition.",
+      "alarm_condition": "A post-bias NaN may make two lanes write the same ids[k].",
+      "classification": "Input-conditional",
+      "validation": "A lane-level witness with one post-bias NaN makes two lanes retain different winning experts and write ids[k]. Random non-NaN trials converge to one writer.",
+      "repair": "Sanitize after bias addition or require non-NaN post-bias scores.",
+      "governing_control": "max_expert modulo warp width selects the writer.",
+      "representative": "ggml/src/ggml-cuda/topk-moe.cu#topk_moe_cuda@topk_moe_293",
+      "paper_order": 8,
+      "paper": true
+    },
+    {
+      "id": "attention-vector-participation",
+      "name": "Vector-attention participation",
+      "component": "Participation",
+      "cluster_ids": [
+        "part-ggml-src-ggml-cuda-fattn-vec-cuh-flash-att-30301fc054",
+        "part-ggml-src-ggml-cuda-fattn-vec-cuh-flash-att-abcb8b0c3a",
+        "part-ggml-src-ggml-cuda-fattn-vec-cuh-flash-att-c61e200679"
+      ],
+      "root_cause": "The checker loses block-uniform bounds and warp-aligned tid ranges.",
+      "classification": "False positive",
+      "validation": "Loop exits depend on block-uniform dimensions, while tid < D activates whole warps because supported D values are multiples of 32. Scalar feature conditions are also lane-uniform.",
+      "repair": "Propagate block-uniform scalar facts and prove warp alignment of tid bounds.",
+      "governing_control": "Block-uniform loops plus tid < D and feature-flag branches.",
+      "representative": "ggml/src/ggml-cuda/fattn-vec.cuh#flash_attn_ext_vec",
+      "paper_order": 4,
+      "paper": true
+    }
+  ]
+}

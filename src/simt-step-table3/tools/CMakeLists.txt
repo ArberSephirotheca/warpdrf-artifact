@@ -1,0 +1,11 @@
+add_subdirectory(simt-hlsl-import)
+add_subdirectory(simt-cuda-import)
+add_subdirectory(simt-step-fuzz)
+add_subdirectory(simt-step-raise)
+add_subdirectory(simt-step-test-raiser)
+add_subdirectory(simt-step-runner)
+
+option(SIMT_STEP_BUILD_CUDA_TEST "Build the NVRTC-based simt-cuda-test harness (needs the CUDA toolkit)" OFF)
+if (SIMT_STEP_BUILD_CUDA_TEST)
+    add_subdirectory(simt-cuda-test)
+endif()

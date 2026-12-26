@@ -1,0 +1,11 @@
+# SHA-256 of the first 50 tests of each standard suite.
+# Regenerate with tools/simt-step-fuzz/check_suites.sh --update.
+f7331513a171057a06690007c518b0cdffc710cf65ea42f4d56bcfa214134d4d  fuzz-tests_uniform-w16
+1fd5e70c603cf487a2b92fa280ac0d5086997a5608f3599e6b0972af4b58a158  fuzz-tests-switch-subgroup-w16
+554fe8bd49905107dc75697e531caaf38b6d5b38e1b9d022717dd96a65eb785a  fuzz-tests-switch-no-subgroup-w16
+aa99a0ddc253a136bd2494e3ec602ef3d1aa9f49ef32ec058ff72781559a98e8  fuzz-tests_uniform-w32
+a1890ae3d2cc11bc93f410e26d539d2d84d8caf4591b0381a798fedb5918ae08  fuzz-tests-switch-subgroup-w32
+9a79cd81020bd5d7598ec79638afaaf7ebfccffc8794e9a728e802c4bac22772  fuzz-tests-switch-no-subgroup-w32
+112c96d69720532914c97f1b96127c7afa16ddfabd8ffd1e6eca2a9f5c8a2730  fuzz-tests_uniform-w64
+4dac88b845c8cd1a39d9b08d0692360a81d7a582050742e07c5a544dc7806ab5  fuzz-tests-switch-subgroup-w64
+00be274b4027a4ede9b11a22b72e8374be0e5023cdb1eea3581ddcee836bf153  fuzz-tests-switch-no-subgroup-w64

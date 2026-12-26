@@ -1,0 +1,123 @@
+#pragma once
+#include "iostream"
+namespace std {
+  // basic_string in real C++ takes (CharT, Traits, Allocator). clipp.h
+  // and other older third-party code spell it as `basic_string<C,T,A>`.
+  template <class CharT, class Traits = void, class Allocator = void>
+  struct basic_string {
+    typedef const CharT* const_iterator;
+    typedef CharT*       iterator;
+    basic_string();
+    basic_string(const CharT*);
+    size_t size() const;
+    size_t length() const;
+    const CharT* c_str() const;
+    const CharT* data() const;
+    const_iterator begin() const;
+    const_iterator end() const;
+    basic_string& append(const basic_string&);
+    basic_string& append(const CharT*);
+    basic_string& append(size_t, CharT);
+    basic_string& operator+=(const basic_string&);
+    basic_string& operator+=(const CharT*);
+    basic_string& operator+=(CharT);
+  };
+  template <class CharT> struct basic_string_view {
+    basic_string_view();
+    basic_string_view(const CharT*);
+    size_t size() const;
+    const CharT* data() const;
+  };
+
+  struct string {
+    typedef char* iterator;
+    typedef const char* const_iterator;
+    typedef size_t size_type;
+    typedef char value_type;
+    string();
+    string(const char*);
+    string(const char*, size_t n);
+    string(const string&);
+    string(size_t n, char c);
+    string(const string& other, size_t pos, size_t count = npos);
+    template <class It> string(It first, It last);
+    size_t length() const;
+    size_t size() const;
+    bool empty() const;
+    void clear();
+    void resize(size_t n);
+    void resize(size_t n, char c);
+    void reserve(size_t n);
+    void push_back(char c);
+    string& operator+=(const string&);
+    string& operator+=(const char*);
+    string& operator+=(char);
+    iterator begin();
+    iterator end();
+    const_iterator begin() const;
+    const_iterator end() const;
+    string substr(size_t pos = 0, size_t count = npos) const;
+    const char* data() const;
+    char& back();
+    const char& back() const;
+    char& front();
+    const char& front() const;
+    string operator+ (const string&) const;
+    string& operator= (const string&);
+    char operator[]( size_t pos ) const;
+    char& operator[]( size_t pos );
+    const char* c_str() const;
+    size_t find_last_of(char, size_t pos = npos) const noexcept;
+    string& erase(size_t pos = 0, size_t count = npos);
+    size_t find(const string&, size_t pos = npos) const noexcept;
+    size_t find(char, size_t pos = 0) const noexcept;
+    size_t find(const char*, size_t pos = 0) const noexcept;
+    size_t rfind(const string&, size_t pos = npos) const noexcept;
+    size_t rfind(char, size_t pos = npos) const noexcept;
+    size_t rfind(const char*, size_t pos = npos) const noexcept;
+    size_t find_first_of(const string&, size_t pos = 0) const noexcept;
+    size_t find_first_of(char, size_t pos = 0) const noexcept;
+    size_t find_first_of(const char*, size_t pos = 0) const noexcept;
+    size_t find_last_of(const string&, size_t pos = npos) const noexcept;
+    size_t find_first_not_of(const string&, size_t pos = 0) const noexcept;
+    size_t find_first_not_of(char, size_t pos = 0) const noexcept;
+    size_t find_last_not_of(const string&, size_t pos = npos) const noexcept;
+    size_t find_last_not_of(char, size_t pos = npos) const noexcept;
+    static constexpr size_t npos = -1;
+    string& replace(size_t pos, size_t count, const std::string& str);
+    string& append(const string& str, size_t pos=0, size_t count=npos);
+    string& append(const char*);
+    string& append(size_t count, char ch);
+    int compare(const string&) const;
+    int compare(const char*) const;
+  };
+  string operator+ (const char*, const string &);
+  string operator+ (const string &, const char*);
+  string operator+ (const string &, char);
+  string operator+ (char, const string &);
+  bool operator==(const string&, const string&);
+  bool operator==(const string&, const char*);
+  bool operator==(const char*, const string&);
+  bool operator!=(const string&, const string&);
+  bool operator!=(const string&, const char*);
+  bool operator!=(const char*, const string&);
+  bool operator<(const string&, const string&);
+  bool operator>(const string&, const string&);
+  bool operator<=(const string&, const string&);
+  bool operator>=(const string&, const string&);
+  /* Forward-declare to avoid a string<->iostream include cycle. */
+  struct istream;
+  struct ostream;
+  istream& getline(istream& is, string& s, char delim = '\n');
+  int stoi (const string&  str, size_t* idx = 0, int base = 10);
+  float stof (const string& str, size_t* idx = 0);
+  double stod (const string& str, size_t* idx = 0);
+  long stol (const string& str, size_t* idx = 0, int base = 10);
+  string to_string(int);
+  string to_string(long);
+  string to_string(unsigned);
+  string to_string(unsigned long);
+  string to_string(float);
+  string to_string(double);
+  ostream& operator<<(ostream& os, const string& s);
+}

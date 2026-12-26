@@ -1,0 +1,10 @@
+(include_subdirs qualified)
+
+(library
+  (name rel_cost)
+
+  (libraries
+    ; 3rd-party
+    z3 str
+    ; 1st-party
+    stage0 protocols ra approx delin))

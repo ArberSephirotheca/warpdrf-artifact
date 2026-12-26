@@ -1,0 +1,24 @@
+/.vscode
+/_build
+*.cmi
+*.cmo
+/c-ast
+/data-dep
+/faial-gen
+/gen_kernels
+/faial-drf
+/faial-bc
+/faial-sync
+/faial-cost
+/faial-cost-dyn
+/faial-cost-diff
+/wgsl-ast
+
+# Local opam switch
+/_opam
+/faial-cost-prover
+
+# Local-only Claude Code project instructions
+/CLAUDE.md
+/bin
+/share

@@ -1,0 +1,153 @@
+#pragma once
+#include <type_traits>
+
+namespace std {
+  template <class T1, class T2> struct pair {
+    T1 first;
+    T2 second;
+    pair();
+    pair(const T1&, const T2&);
+    template <class U1, class U2> pair(const pair<U1, U2>&);
+    template <class U1, class U2> pair(pair<U1, U2>&&);
+    pair& operator=(const pair&);
+    template <class U1, class U2> pair& operator=(const pair<U1, U2>&);
+  };
+  template <class T1, class T2>
+  pair<T1, T2> make_pair(const T1&, const T2&);
+  template <class T1, class T2>
+  pair<T1, T2> make_pair(T1&&, T2&&);
+
+  template <class... Ts> struct tuple {
+    __host__ __device__ tuple() {}
+    template <class... Us> __host__ __device__ tuple(const Us&...) {}
+  };
+  template <class... Ts>
+  tuple<Ts...> make_tuple(const Ts&...);
+  template <class... Ts>
+  tuple<Ts&...> forward_as_tuple(Ts&&... args);
+
+  template <size_t I, class T> struct tuple_element;
+  template <size_t I, class T> using tuple_element_t = typename tuple_element<I, T>::type;
+  template <class T> struct tuple_size;
+  // tuple_size<const T> must expose ::value ONLY when tuple_size<T> itself has one.
+  // Otherwise a structured binding over a plain (non-tuple) const struct --
+  //   const auto [a, b] = some_struct;
+  // wrongly selects the tuple protocol and instantiates the undefined primary.
+  // Mirrors libstdc++'s __enable_if_has_tuple_size guard.
+  template <class T, class = void> struct __tuple_size_const {};
+  template <class T>
+  struct __tuple_size_const<T, decltype((void) tuple_size<T>::value)> {
+    static constexpr size_t value = tuple_size<T>::value;
+  };
+  template <class T> struct tuple_size<const T> : __tuple_size_const<T> {};
+  template <class... Ts> struct tuple_size<tuple<Ts...>> {
+    static constexpr size_t value = sizeof...(Ts);
+  };
+  /* Recursive tuple_element specialization so projects that probe
+   * tuple<T...>'s nth element (e.g. rotary-cuda's std::tuple_element_t)
+   * resolve. */
+  template <size_t I, class Head, class... Tail>
+  struct tuple_element<I, tuple<Head, Tail...>>
+    : tuple_element<I-1, tuple<Tail...>> {};
+  template <class Head, class... Tail>
+  struct tuple_element<0, tuple<Head, Tail...>> { using type = Head; };
+  template <size_t I, class T> struct tuple_element<I, const T> {
+    using type = const typename tuple_element<I, T>::type;
+  };
+
+  // get / move / forward carry stub bodies (rather than bare
+  // declarations) so -Wundefined-inline doesn't fire when a TU
+  // instantiates them. constexpr makes them implicitly inline and
+  // clang requires inline functions to be defined in any TU that
+  // references them. The bodies are reinterpret/static casts; they
+  // never execute since this shim is consumed only by the c-to-json
+  // AST walker, not by the runtime.
+  template <size_t I, class... Ts>
+  constexpr __host__ __device__ tuple_element_t<I, tuple<Ts...>>& get(tuple<Ts...>& t) noexcept {
+    return reinterpret_cast<tuple_element_t<I, tuple<Ts...>>&>(t);
+  }
+  template <size_t I, class... Ts>
+  constexpr __host__ __device__ const tuple_element_t<I, tuple<Ts...>>& get(const tuple<Ts...>& t) noexcept {
+    return reinterpret_cast<const tuple_element_t<I, tuple<Ts...>>&>(t);
+  }
+  template <size_t I, class... Ts>
+  constexpr __host__ __device__ tuple_element_t<I, tuple<Ts...>>&& get(tuple<Ts...>&& t) noexcept {
+    return reinterpret_cast<tuple_element_t<I, tuple<Ts...>>&&>(t);
+  }
+  template <class T1, class T2>
+  constexpr __host__ __device__ T1& get(pair<T1, T2>& p) noexcept {
+    return reinterpret_cast<T1&>(p);
+  }
+  template <class T1, class T2>
+  constexpr __host__ __device__ const T1& get(const pair<T1, T2>& p) noexcept {
+    return reinterpret_cast<const T1&>(p);
+  }
+
+  // Structured-binding (tuple) protocol for std::pair, so
+  //   for (const auto & [a, b] : some_map) ...
+  // resolves. get<I>(pair) uses the same AST-only cast body as get above.
+  template <class A, class B> struct tuple_size<pair<A, B>> {
+    static constexpr size_t value = 2;
+  };
+  template <class A, class B> struct tuple_element<0, pair<A, B>> { using type = A; };
+  template <class A, class B> struct tuple_element<1, pair<A, B>> { using type = B; };
+  template <size_t I, class A, class B>
+  constexpr __host__ __device__ tuple_element_t<I, pair<A, B>>& get(pair<A, B>& p) noexcept {
+    return reinterpret_cast<tuple_element_t<I, pair<A, B>>&>(p);
+  }
+  template <size_t I, class A, class B>
+  constexpr __host__ __device__ const tuple_element_t<I, pair<A, B>>& get(const pair<A, B>& p) noexcept {
+    return reinterpret_cast<const tuple_element_t<I, pair<A, B>>&>(p);
+  }
+
+  template <class T> constexpr __host__ __device__ T&& move(T& a) noexcept {
+    return static_cast<T&&>(a);
+  }
+  template <class T> constexpr __host__ __device__ T&& forward(typename remove_reference<T>::type& a) noexcept {
+    return static_cast<T&&>(a);
+  }
+  template <class T> constexpr __host__ __device__ T&& forward(typename remove_reference<T>::type&& a) noexcept {
+    return static_cast<T&&>(a);
+  }
+
+  template <class... Ts> tuple<Ts&...> tie(Ts&... args);
+  template <class... Ts, class... Us>
+  bool operator<(const tuple<Ts...>&, const tuple<Us...>&);
+  template <class... Ts, class... Us>
+  bool operator>(const tuple<Ts...>&, const tuple<Us...>&);
+  template <class... Ts, class... Us>
+  bool operator<=(const tuple<Ts...>&, const tuple<Us...>&);
+  template <class... Ts, class... Us>
+  bool operator>=(const tuple<Ts...>&, const tuple<Us...>&);
+  template <class... Ts, class... Us>
+  bool operator==(const tuple<Ts...>&, const tuple<Us...>&);
+  template <class... Ts, class... Us>
+  bool operator!=(const tuple<Ts...>&, const tuple<Us...>&);
+
+  struct piecewise_construct_t {};
+  constexpr piecewise_construct_t piecewise_construct{};
+
+  // declval must preserve reference qualifiers via reference collapsing
+  // (T&& collapses to T& if T is itself an lvalue ref, T&& otherwise).
+  // Returning `remove_reference<T>::type&&` unconditionally as we did
+  // before broke any code that wrote `declval<U&>()` and expected an
+  // lvalue ref back — notably robin_hood.h's pair-from-tuple ctor.
+  template <class T> T&& declval() noexcept;
+
+  template <class T> struct hash {
+    size_t operator()(const T&) const noexcept;
+  };
+
+  template <class T, T... I> struct integer_sequence {};
+  template <size_t... I> using index_sequence = integer_sequence<size_t, I...>;
+  /* clang's __make_integer_seq expects a template-template parameter
+   * with signature (class T, T... vs). It expands to
+   * integer_sequence<size_t, 0, 1, ..., N-1>, which is exactly
+   * index_sequence<0, 1, ..., N-1>. */
+  template <class T, T N>
+  using make_integer_sequence = __make_integer_seq<integer_sequence, T, N>;
+  template <size_t N>
+  using make_index_sequence = make_integer_sequence<size_t, N>;
+  template <class... T>
+  using index_sequence_for = make_index_sequence<sizeof...(T)>;
+}

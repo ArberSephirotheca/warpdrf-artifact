@@ -1,0 +1,140 @@
+#pragma once
+#include <limits>
+#include <iterator>
+
+namespace std {
+  template<class InputIt, class OutputIt, class UnaryOperation>
+  OutputIt transform(InputIt first, InputIt last, OutputIt d_first, UnaryOperation unary_op);
+  template<class InputIt, class OutputIt>
+  OutputIt copy(InputIt first, InputIt last, OutputIt d_first);
+  template<class InputIt, class OutputIt>
+  OutputIt copy_n(InputIt first, size_t count, OutputIt result);
+  template<class ForwardIt, class T>
+  void fill(ForwardIt first, ForwardIt last, const T& value);
+  template<class T> const T& clamp(const T& v, const T& lo, const T& hi);
+  template<class ForwardIt, class T>
+  ForwardIt find(ForwardIt first, ForwardIt last, const T& value);
+  template<class ForwardIt>
+  ForwardIt unique(ForwardIt first, ForwardIt last);
+  template<class ForwardIt>
+  void reverse(ForwardIt first, ForwardIt last);
+  template<class BiIt, class OutIt>
+  OutIt reverse_copy(BiIt first, BiIt last, OutIt out);
+  template<class It, class T>
+  size_t count(It first, It last, const T& value);
+  template<class It, class Pred>
+  size_t count_if(It first, It last, Pred p);
+  template<class It, class Pred>
+  bool all_of(It first, It last, Pred p);
+  template<class It, class Pred>
+  bool any_of(It first, It last, Pred p);
+  template<class It, class Pred>
+  bool none_of(It first, It last, Pred p);
+  template<class ForwardIt>
+  bool is_sorted(ForwardIt first, ForwardIt last);
+  template<class ForwardIt, class T>
+  ForwardIt lower_bound(ForwardIt first, ForwardIt last, const T& value);
+  template<class ForwardIt, class T>
+  ForwardIt upper_bound(ForwardIt first, ForwardIt last, const T& value);
+
+  template <class C> auto begin(C& c) -> decltype(c.begin());
+  template <class C> auto begin(const C& c) -> decltype(c.begin());
+  template <class C> auto end(C& c) -> decltype(c.end());
+  template <class C> auto end(const C& c) -> decltype(c.end());
+  template <class T, size_t N> T* begin(T (&arr)[N]);
+  template <class T, size_t N> T* end(T (&arr)[N]);
+
+  template <class RandomIt, class URBG>
+  void shuffle(RandomIt first, RandomIt last, URBG&& g);
+  template <class RandomIt>
+  void random_shuffle(RandomIt first, RandomIt last);
+  template <class T> void swap(T& a, T& b);
+  template<class ForwardIt>
+  struct __faial_minmax_pair { ForwardIt first; ForwardIt second; };
+  template<class ForwardIt>
+  __faial_minmax_pair<ForwardIt> minmax_element(ForwardIt first, ForwardIt last);
+  template<class ForwardIt>
+  ForwardIt min_element(ForwardIt first, ForwardIt last);
+  template<class RandomIt>
+  void sort(RandomIt first, RandomIt last);
+  template<class RandomIt, class Compare>
+  void sort(RandomIt first, RandomIt last, Compare comp);
+  template<class InputIt1, class InputIt2>
+  bool equal(InputIt1 first1, InputIt1 last1, InputIt2 first2);
+  template<class InputIt1, class InputIt2>
+  bool equal(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2);
+  template<class InputIt1, class InputIt2, class BinaryPred>
+  bool equal(InputIt1 first1, InputIt1 last1, InputIt2 first2, BinaryPred p);
+  template<class InputIt1, class InputIt2, class BinaryPred>
+  bool equal(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, BinaryPred p);
+  template<class ForwardIt>
+  ForwardIt max_element(ForwardIt first, ForwardIt last);
+
+  template<class InputIt, class UnaryFunction>
+  inline UnaryFunction for_each(InputIt, InputIt, UnaryFunction f) { return f; }
+
+  template<class InputIt>
+  inline InputIt next(InputIt it, int n = 1) { return it; }
+
+  template<class It> inline void partial_sort(It first, It middle, It last) {}
+  template<class It, class Cmp> inline void partial_sort(It first, It middle, It last, Cmp) {}
+  template<class It, class Pred> It find_if(It first, It last, Pred);
+  template<class It, class Pred> It find_if_not(It first, It last, Pred);
+  template<class It> It rotate(It first, It middle, It last);
+  template<class It, class T> It remove(It first, It last, const T&);
+  template<class It, class Pred> It remove_if(It first, It last, Pred);
+  template<class It> void nth_element(It first, It nth, It last);
+  template<class It, class Cmp> void nth_element(It first, It nth, It last, Cmp);
+  template<class It, class Cmp> bool is_sorted(It first, It last, Cmp);
+  template<class It> It max_element(It first, It last);
+  template<class It, class Cmp> It max_element(It first, It last, Cmp);
+  template<class It, class Cmp> It min_element(It first, It last, Cmp);
+  template<class It> It adjacent_find(It first, It last);
+  template<class It, class Cmp> void stable_sort(It first, It last, Cmp);
+  template<class It> void stable_sort(It first, It last);
+  template<class It, class T> __faial_minmax_pair<It> equal_range(It first, It last, const T& value);
+  template<class It, class T, class Cmp> __faial_minmax_pair<It> equal_range(It first, It last, const T& value, Cmp);
+  template<class It, class T, class Cmp> It lower_bound(It first, It last, const T& value, Cmp);
+  template<class It, class T, class Cmp> It upper_bound(It first, It last, const T& value, Cmp);
+  template<class It> bool binary_search(It first, It last, const typename It::value_type& value);
+  template<class T> bool binary_search(T* first, T* last, const T& value);
+  template<class It, class T> bool binary_search(It first, It last, const T& value);
+  template<class It> bool next_permutation(It first, It last);
+  template<class It> bool prev_permutation(It first, It last);
+  template<class It, class Generator> void generate(It first, It last, Generator g);
+  template<class It, class T> void generate_n(It first, size_t n, T value);
+  template<class It, class T> void replace(It first, It last, const T& old_value, const T& new_value);
+  template<class It, class Pred, class T> void replace_if(It first, It last, Pred p, const T& new_value);
+  template<class It, class T> void iota(It first, It last, T value);
+  template<class It> void heap_sort(It first, It last);
+  template<class It> void make_heap(It first, It last);
+  template<class It> void push_heap(It first, It last);
+  template<class It> void pop_heap(It first, It last);
+  template<class It> void sort_heap(It first, It last);
+  template<class InIt, class OutIt> OutIt move(InIt first, InIt last, OutIt d);
+  template<class It, class OutIt, class Pred> OutIt copy_if(It first, It last, OutIt d, Pred);
+  template<class InIt1, class InIt2, class OutIt>
+  OutIt merge(InIt1 first1, InIt1 last1, InIt2 first2, InIt2 last2, OutIt d);
+  template<class InIt1, class InIt2, class OutIt>
+  OutIt set_intersection(InIt1, InIt1, InIt2, InIt2, OutIt);
+  template<class InIt1, class InIt2, class OutIt>
+  OutIt set_union(InIt1, InIt1, InIt2, InIt2, OutIt);
+  template<class InIt1, class InIt2, class OutIt>
+  OutIt set_difference(InIt1, InIt1, InIt2, InIt2, OutIt);
+  template<class T, class Cmp>
+  inline const T& min(const T& a, const T& b, Cmp) { return (a < b) ? a : b; }
+  template<class T, class Cmp>
+  inline const T& max(const T& a, const T& b, Cmp) { return (a < b) ? b : a; }
+}
+
+/* Some HeCBench programs (e.g. segsort-cuda/main.cu) call `sort` and
+ * `stable_sort` unqualified on iterators that are bare `T*` — ADL
+ * cannot reach `std::` from a pointer type, so we expose just those
+ * globals here. Real libstdc++ avoids the issue because vector::iterator
+ * is a class type in `std::`.
+ *
+ * We deliberately do NOT pull in `copy`, `move`, `find`, `transform`,
+ * etc. — those names commonly collide with user-defined CUDA kernels
+ * (e.g. matrixT-cuda's `__global__ void copy(...)`). */
+using std::sort;
+using std::stable_sort;

@@ -1,0 +1,755 @@
+#include "simt-step/Dialect/SimtStep/SimtStepDialect.h"
+
+#include <llvm/ADT/STLExtras.h>
+#include <llvm/ADT/SmallVector.h>
+#include <llvm/Support/raw_ostream.h>
+#include <mlir/Dialect/Func/IR/FuncOps.h>
+#include <mlir/IR/Builders.h>
+#include <mlir/IR/BuiltinOps.h>
+#include <mlir/IR/OpImplementation.h>
+#include <mlir/IR/PatternMatch.h>
+
+#define GET_OP_CLASSES
+#include "SimtStepOps.cpp.inc"
+
+namespace simt::dialect {
+
+mlir::ParseResult FenceOp::parse(mlir::OpAsmParser &parser,
+                                 mlir::OperationState &state) {
+  if (parser.parseOptionalAttrDict(state.attributes))
+    return mlir::failure();
+  return mlir::success();
+}
+
+void FenceOp::print(mlir::OpAsmPrinter &printer) {
+  auto &os = printer.getStream();
+  bool opened = false;
+  auto emitSep = [&]() {
+    if (!opened) {
+      os << " {";
+      opened = true;
+    } else {
+      os << ", ";
+    }
+  };
+
+  if (auto scope = getScope()) {
+    emitSep();
+    os << "scope = #simt_step.scope<" << stringifyScope(*scope) << ">";
+  }
+  if (auto memSem = getMemsem()) {
+    emitSep();
+    os << "memsem = #simt_step.memsem<" << stringifyMemorySemantics(*memSem)
+       << ">";
+  }
+  if (auto memSpace = getMemspace()) {
+    emitSep();
+    os << "memspace = #simt_step.memspace<" << stringifyMemorySpace(*memSpace)
+       << ">";
+  }
+
+  if (opened)
+    os << "}";
+}
+
+mlir::ParseResult BarrierOp::parse(mlir::OpAsmParser &parser,
+                                   mlir::OperationState &state) {
+  if (parser.parseOptionalAttrDict(state.attributes))
+    return mlir::failure();
+  return mlir::success();
+}
+
+void BarrierOp::print(mlir::OpAsmPrinter &printer) {
+  auto &os = printer.getStream();
+  bool opened = false;
+  auto emitSep = [&]() {
+    if (!opened) {
+      os << " {";
+      opened = true;
+    } else {
+      os << ", ";
+    }
+  };
+
+  if (auto scope = getScope()) {
+    emitSep();
+    os << "scope = #simt_step.scope<" << stringifyScope(*scope) << ">";
+  }
+  if (auto memSem = getMemsem()) {
+    emitSep();
+    os << "memsem = #simt_step.memsem<" << stringifyMemorySemantics(*memSem)
+       << ">";
+  }
+
+  if (opened)
+    os << "}";
+}
+
+static mlir::ParseResult parseStateQueryOp(mlir::OpAsmParser &parser,
+                                          mlir::OperationState &state) {
+  if (parser.parseOptionalAttrDict(state.attributes))
+    return mlir::failure();
+  mlir::Type resultType;
+  if (parser.parseColonType(resultType))
+    return mlir::failure();
+  state.addTypes(resultType);
+  return mlir::success();
+}
+
+static void printStateQueryOp(mlir::Operation *op,
+                              mlir::OpAsmPrinter &printer) {
+  if (!op->getAttrs().empty()) {
+    auto &os = printer.getStream();
+    os << " {";
+    bool first = true;
+    for (auto attr : op->getAttrs()) {
+      if (!first)
+        os << ", ";
+      first = false;
+      os << attr.getName().str() << " = ";
+      attr.getValue().print(os);
+    }
+    os << "}";
+  }
+  printer.getStream() << " : " << op->getResult(0).getType();
+}
+
+// mlir::ParseResult DispatchThreadIdOp::parse(mlir::OpAsmParser &parser,
+//                                             mlir::OperationState &state) {
+//   return parseStateQueryOp(parser, state);
+// }
+
+// void DispatchThreadIdOp::print(mlir::OpAsmPrinter &printer) {
+//   printStateQueryOp(getOperation(), printer);
+// }
+
+mlir::ParseResult GroupThreadIdOp::parse(mlir::OpAsmParser &parser,
+                                         mlir::OperationState &state) {
+  return parseStateQueryOp(parser, state);
+}
+
+void GroupThreadIdOp::print(mlir::OpAsmPrinter &printer) {
+  printStateQueryOp(getOperation(), printer);
+}
+
+mlir::ParseResult GroupIdOp::parse(mlir::OpAsmParser &parser,
+                                   mlir::OperationState &state) {
+  return parseStateQueryOp(parser, state);
+}
+
+void GroupIdOp::print(mlir::OpAsmPrinter &printer) {
+  printStateQueryOp(getOperation(), printer);
+}
+
+mlir::ParseResult GroupIndexOp::parse(mlir::OpAsmParser &parser,
+                                      mlir::OperationState &state) {
+  return parseStateQueryOp(parser, state);
+}
+
+void GroupIndexOp::print(mlir::OpAsmPrinter &printer) {
+  printStateQueryOp(getOperation(), printer);
+}
+
+static void addResultTypeFromResource(mlir::OpBuilder &builder,
+                                      mlir::OperationState &state,
+                                      mlir::Value resource) {
+  if (auto resourceType = mlir::dyn_cast<ResourceType>(resource.getType())) {
+    state.addTypes(resourceType.getElementType());
+    return;
+  }
+  state.addTypes(builder.getNoneType());
+}
+
+static mlir::LogicalResult verifyAtomicOpCommon(
+    mlir::Operation *op, mlir::Value resource, mlir::Value index,
+    llvm::ArrayRef<mlir::Value> valueOperands, mlir::Type resultType,
+    bool requireIntegerElement) {
+  auto resourceType = mlir::dyn_cast<ResourceType>(resource.getType());
+  if (!resourceType)
+    return op->emitOpError("requires operand 0 to be a simt.resource type");
+
+  if (!mlir::isa<mlir::IntegerType>(index.getType()))
+    return op->emitOpError("index must have integer type");
+
+  mlir::Type elementType = resourceType.getElementType();
+  if (requireIntegerElement && !mlir::isa<mlir::IntegerType>(elementType))
+    return op->emitOpError("requires integer element type");
+
+  for (mlir::Value value : valueOperands) {
+    if (!value)
+      continue;
+    if (value.getType() != elementType)
+      return op->emitOpError("value type must match resource element type");
+  }
+
+  if (resultType && resultType != elementType)
+    return op->emitOpError("result type must match resource element type");
+
+  return mlir::success();
+}
+
+static mlir::LogicalResult verifySupportedWmmaFragment(
+    mlir::Operation *op, mlir::Type type, llvm::StringRef label) {
+  auto fragmentType = mlir::dyn_cast<WmmaFragmentType>(type);
+  if (!fragmentType)
+    return op->emitOpError() << label
+                             << " must have simt_step.wmma_fragment type";
+
+  if (fragmentType.getM() == 0 || fragmentType.getN() == 0 ||
+      fragmentType.getK() == 0) {
+    return op->emitOpError()
+           << label << " must use positive WMMA extents";
+  }
+  if ((fragmentType.getM() % 8) != 0 || (fragmentType.getN() % 8) != 0 ||
+      (fragmentType.getK() % 8) != 0) {
+    return op->emitOpError()
+           << label << " must use WMMA extents that are multiples of 8";
+  }
+
+  switch (fragmentType.getRole()) {
+  case WmmaRole::MatrixA:
+    if (!mlir::isa<mlir::Float16Type>(fragmentType.getElementType()))
+      return op->emitOpError()
+             << label << " matrix_a fragments must use f16 elements";
+    if (fragmentType.getLayout() != WmmaLayout::ColMajor)
+      return op->emitOpError()
+             << label << " matrix_a fragments must use col_major layout";
+    return mlir::success();
+  case WmmaRole::MatrixB:
+    if (!mlir::isa<mlir::Float16Type>(fragmentType.getElementType()))
+      return op->emitOpError()
+             << label << " matrix_b fragments must use f16 elements";
+    if (fragmentType.getLayout() != WmmaLayout::RowMajor)
+      return op->emitOpError()
+             << label << " matrix_b fragments must use row_major layout";
+    return mlir::success();
+  case WmmaRole::Accumulator:
+    if (!mlir::isa<mlir::Float32Type>(fragmentType.getElementType()))
+      return op->emitOpError()
+             << label << " accumulator fragments must use f32 elements";
+    if (fragmentType.getLayout() != WmmaLayout::None)
+      return op->emitOpError()
+             << label << " accumulator fragments must use none layout";
+    return mlir::success();
+  }
+
+  return op->emitOpError() << label << " has invalid WMMA fragment role";
+}
+
+mlir::LogicalResult CustomOp::verify() {
+  auto *op = getOperation();
+  auto instr = op->getAttrOfType<mlir::StringAttr>("instr");
+  if (!instr || instr.getValue().empty())
+    return emitOpError("requires non-empty 'instr' string attribute");
+  if (auto params = op->getAttr("params")) {
+    if (!mlir::isa<mlir::DictionaryAttr>(params))
+      return emitOpError(
+          "'params' must be a dictionary attribute when present");
+  }
+  return mlir::success();
+}
+
+void SwitchOp::build(mlir::OpBuilder &builder, mlir::OperationState &state,
+                     mlir::TypeRange resultTypes, mlir::Value selector,
+                     mlir::ValueRange initialValues,
+                     mlir::ArrayRef<int64_t> caseValues,
+                     int64_t defaultIndex) {
+  state.addTypes(resultTypes);
+  state.addOperands(selector);
+  state.addOperands(initialValues);
+  state.addAttribute("case_values",
+                     builder.getDenseI64ArrayAttr(caseValues));
+  state.addAttribute("default_index", builder.getI64IntegerAttr(defaultIndex));
+
+  mlir::OpBuilder::InsertionGuard guard(builder);
+  auto *body = state.addRegion();
+  mlir::Block *entry = builder.createBlock(body);
+  if (!resultTypes.empty()) {
+    llvm::SmallVector<mlir::Location, 8> argLocs(resultTypes.size(),
+                                                 state.location);
+    entry->addArguments(resultTypes, argLocs);
+  }
+}
+
+mlir::LogicalResult SwitchOp::verify() {
+  if (getInitialValues().size() != getNumResults())
+    return emitOpError(
+        "requires the number of initial values to match result count");
+
+  auto caseValues = getCaseValuesAttr();
+  if (!caseValues)
+    return emitOpError("requires 'case_values' attribute");
+  auto defaultIndexAttr = getDefaultIndexAttr();
+  if (!defaultIndexAttr)
+    return emitOpError("requires 'default_index' attribute");
+
+  mlir::Region &body = getCaseBody();
+  if (body.empty())
+    return emitOpError("requires a non-empty body region");
+
+  std::size_t caseCount = static_cast<std::size_t>(caseValues.size());
+  if (caseCount + 1 != body.getBlocks().size())
+    return emitOpError(
+        "case_values count must be one less than the number of case blocks");
+  int64_t defaultIndex = defaultIndexAttr.getInt();
+  if (defaultIndex < 0 ||
+      static_cast<std::size_t>(defaultIndex) >= body.getBlocks().size())
+    return emitOpError("default_index must name a valid case block");
+
+  for (mlir::Block &block : body) {
+    if (block.getNumArguments() != getNumResults())
+      return emitOpError(
+          "each block in the body must have an argument for every result");
+    if (block.empty() || !llvm::isa<YieldOp>(block.back()))
+      return emitOpError(
+          "each block in the body must terminate with simt_step.yield");
+    auto yield = llvm::cast<YieldOp>(block.back());
+    auto fallthroughAttr = yield->getAttrOfType<mlir::BoolAttr>("fallthrough");
+    if (!fallthroughAttr)
+      return emitOpError(
+          "each switch case must have a bool 'fallthrough' attribute");
+  }
+
+  return mlir::success();
+}
+
+void IfOp::build(mlir::OpBuilder &builder, mlir::OperationState &state,
+                 mlir::TypeRange resultTypes, mlir::Value condition,
+                 bool withElseRegion) {
+  state.addTypes(resultTypes);
+  state.addOperands(condition);
+
+  mlir::OpBuilder::InsertionGuard guard(builder);
+  auto *thenRegion = state.addRegion();
+  auto *thenBlock = builder.createBlock(thenRegion);
+  if (resultTypes.empty()) {
+    builder.setInsertionPointToEnd(thenBlock);
+    builder.create<simt::dialect::YieldOp>(state.location);
+  }
+
+  auto *elseRegion = state.addRegion();
+  if (withElseRegion) {
+    auto *elseBlock = builder.createBlock(elseRegion);
+    if (resultTypes.empty()) {
+      builder.setInsertionPointToEnd(elseBlock);
+      builder.create<simt::dialect::YieldOp>(state.location);
+    }
+  }
+}
+
+void IfOp::build(mlir::OpBuilder &builder, mlir::OperationState &state,
+                 mlir::Value condition, bool withElseRegion) {
+  build(builder, state, mlir::TypeRange{}, condition, withElseRegion);
+}
+
+mlir::LogicalResult IfOp::verify() {
+  if (getNumResults() != 0 && getElseRegion().empty())
+    return emitOpError("must have an else block if defining values");
+
+  auto checkRegion = [&](mlir::Region &region, llvm::StringRef name)
+      -> mlir::LogicalResult {
+    if (region.empty())
+      return emitOpError() << name << " region must not be empty";
+    if (!region.hasOneBlock())
+      return emitOpError() << name << " region must contain exactly one block";
+    return mlir::success();
+  };
+
+  if (failed(checkRegion(getThenRegion(), "then")))
+    return mlir::failure();
+  if (!getElseRegion().empty() &&
+      failed(checkRegion(getElseRegion(), "else")))
+    return mlir::failure();
+
+  // A break leaves the nearest loop or switch, as simt_step.break allows; a
+  // continue needs a loop.
+  bool withinLoop = false;
+  bool withinLoopOrSwitch = false;
+  for (mlir::Operation *parent = getOperation()->getParentOp(); parent;
+       parent = parent->getParentOp()) {
+    if (llvm::isa<simt::dialect::SwitchOp>(parent))
+      withinLoopOrSwitch = true;
+    if (llvm::isa<simt::dialect::LoopOp>(parent)) {
+      withinLoop = true;
+      withinLoopOrSwitch = true;
+      break;
+    }
+  }
+
+  auto checkTerminator = [&](mlir::Block &block) -> mlir::LogicalResult {
+    mlir::Operation *terminator = block.getTerminator();
+    if (!terminator)
+      return emitOpError("region must terminate with a structured terminator");
+    const bool isYield = llvm::isa<simt::dialect::YieldOp>(terminator);
+    const bool isContinue = llvm::isa<simt::dialect::ContinueOp>(terminator);
+    const bool isBreak = llvm::isa<simt::dialect::BreakOp>(terminator);
+
+    if (isYield || llvm::isa<simt::dialect::ReturnOp>(terminator))
+      return mlir::success();
+    if ((isContinue && withinLoop) || (isBreak && withinLoopOrSwitch))
+      return mlir::success();
+    return emitOpError()
+           << "region must terminate with simt_step.yield, simt_step.return, "
+              "simt_step.continue when nested in a simt_step.loop, or "
+              "simt_step.break when nested in a simt_step.loop or "
+              "simt_step.switch";
+  };
+
+  if (failed(checkTerminator(getThenRegion().front())))
+    return mlir::failure();
+  if (!getElseRegion().empty() &&
+      failed(checkTerminator(getElseRegion().front())))
+    return mlir::failure();
+
+  auto checkYieldResults = [&](mlir::Block &block) -> mlir::LogicalResult {
+    if (getNumResults() == 0)
+      return mlir::success();
+    mlir::Operation *terminator = block.getTerminator();
+    auto yield = llvm::dyn_cast_or_null<simt::dialect::YieldOp>(terminator);
+    if (!yield)
+      return mlir::success();
+    if (yield.getOperands().size() != getNumResults())
+      return emitOpError("yield arity must match if results");
+    for (auto [operand, type] : llvm::zip(yield.getOperands(), getResultTypes()))
+      if (operand.getType() != type)
+        return emitOpError("yield types must match if results");
+    return mlir::success();
+  };
+
+  if (failed(checkYieldResults(getThenRegion().front())))
+    return mlir::failure();
+  if (!getElseRegion().empty() &&
+      failed(checkYieldResults(getElseRegion().front())))
+    return mlir::failure();
+
+  return mlir::success();
+}
+
+static mlir::LogicalResult
+verifyLoopAncestor(mlir::Operation *op, llvm::StringRef opName) {
+  for (mlir::Operation *parent = op->getParentOp(); parent;
+       parent = parent->getParentOp()) {
+    if (llvm::isa<simt::dialect::LoopOp>(parent))
+      return mlir::success();
+    if (llvm::isa<mlir::ModuleOp>(parent))
+      break;
+  }
+  return op->emitError() << opName << " must be nested inside 'simt_step.loop'";
+}
+
+static mlir::LogicalResult
+verifyLoopOrSwitchAncestor(mlir::Operation *op, llvm::StringRef opName) {
+  for (mlir::Operation *parent = op->getParentOp(); parent;
+       parent = parent->getParentOp()) {
+    if (llvm::isa<simt::dialect::LoopOp, simt::dialect::SwitchOp>(parent))
+      return mlir::success();
+    if (llvm::isa<mlir::ModuleOp>(parent))
+      break;
+  }
+  return op->emitError() << opName
+                         << " must be nested inside 'simt_step.loop' or "
+                            "'simt_step.switch'";
+}
+
+mlir::LogicalResult ContinueOp::verify() {
+  return verifyLoopAncestor(getOperation(), "simt_step.continue");
+}
+
+mlir::LogicalResult BreakOp::verify() {
+  return verifyLoopOrSwitchAncestor(getOperation(), "simt_step.break");
+}
+
+mlir::LogicalResult ReturnOp::verify() {
+  auto function = getOperation()->getParentOfType<mlir::func::FuncOp>();
+  if (!function)
+    return emitOpError("requires an enclosing function");
+  auto resultTypes = function.getFunctionType().getResults();
+  if (getOperands().size() != resultTypes.size())
+    return emitOpError("operand count must match the enclosing function's "
+                       "result count");
+  for (auto [operand, type] : llvm::zip(getOperands(), resultTypes))
+    if (operand.getType() != type)
+      return emitOpError("operand types must match the enclosing function's "
+                         "result types");
+  return mlir::success();
+}
+
+void BufferLoadOp::build(mlir::OpBuilder &builder, mlir::OperationState &state,
+                         mlir::Value resource, mlir::Value index) {
+  state.addOperands({resource, index});
+  auto resourceType = mlir::dyn_cast<ResourceType>(resource.getType());
+  if (!resourceType)
+    state.addTypes(builder.getNoneType());
+  else
+    state.addTypes(resourceType.getElementType());
+}
+
+mlir::LogicalResult BufferLoadOp::verify() {
+  auto resourceType = mlir::dyn_cast<ResourceType>(getResource().getType());
+  if (!resourceType)
+    return emitOpError("requires operand 0 to be a simt.resource type");
+
+  if (!mlir::isa<mlir::IntegerType>(getIndex().getType()))
+    return emitOpError("index must have integer type");
+
+  if (getResult().getType() != resourceType.getElementType())
+    return emitOpError("result type must match resource element type");
+  return mlir::success();
+}
+
+void BufferStoreOp::build(mlir::OpBuilder &builder, mlir::OperationState &state,
+                          mlir::Value resource, mlir::Value index,
+                          mlir::Value value) {
+  state.addOperands({resource, index, value});
+}
+
+mlir::LogicalResult BufferStoreOp::verify() {
+  auto resourceType = mlir::dyn_cast<ResourceType>(getResource().getType());
+  if (!resourceType)
+    return emitOpError("requires operand 0 to be a simt.resource type");
+
+  if (!mlir::isa<mlir::IntegerType>(getIndex().getType()))
+    return emitOpError("index must have integer type");
+
+  if (getValue().getType() != resourceType.getElementType())
+    return emitOpError("value type must match resource element type");
+  return mlir::success();
+}
+
+void BufferAtomicAddOp::build(mlir::OpBuilder &builder,
+                              mlir::OperationState &state,
+                              mlir::Value resource, mlir::Value index,
+                              mlir::Value value) {
+  state.addOperands({resource, index, value});
+  addResultTypeFromResource(builder, state, resource);
+}
+
+mlir::LogicalResult BufferAtomicAddOp::verify() {
+  llvm::SmallVector<mlir::Value, 1> values{getValue()};
+  return verifyAtomicOpCommon(getOperation(), getResource(), getIndex(),
+                              values, getOldValue().getType(),
+                              /*requireIntegerElement=*/false);
+}
+
+void BufferAtomicExchangeOp::build(mlir::OpBuilder &builder,
+                                   mlir::OperationState &state,
+                                   mlir::Value resource, mlir::Value index,
+                                   mlir::Value value) {
+  state.addOperands({resource, index, value});
+  addResultTypeFromResource(builder, state, resource);
+}
+
+mlir::LogicalResult BufferAtomicExchangeOp::verify() {
+  llvm::SmallVector<mlir::Value, 1> values{getValue()};
+  return verifyAtomicOpCommon(getOperation(), getResource(), getIndex(),
+                              values, getOldValue().getType(),
+                              /*requireIntegerElement=*/false);
+}
+
+void BufferAtomicCompareExchangeOp::build(mlir::OpBuilder &builder,
+                                          mlir::OperationState &state,
+                                          mlir::Value resource,
+                                          mlir::Value index,
+                                          mlir::Value compare,
+                                          mlir::Value value) {
+  state.addOperands({resource, index, compare, value});
+  addResultTypeFromResource(builder, state, resource);
+}
+
+mlir::LogicalResult BufferAtomicCompareExchangeOp::verify() {
+  llvm::SmallVector<mlir::Value, 2> values{getCompare(), getValue()};
+  return verifyAtomicOpCommon(getOperation(), getResource(), getIndex(),
+                              values, getOldValue().getType(),
+                              /*requireIntegerElement=*/false);
+}
+
+void BufferAtomicMinOp::build(mlir::OpBuilder &builder,
+                              mlir::OperationState &state,
+                              mlir::Value resource, mlir::Value index,
+                              mlir::Value value) {
+  state.addOperands({resource, index, value});
+  addResultTypeFromResource(builder, state, resource);
+}
+
+mlir::LogicalResult BufferAtomicMinOp::verify() {
+  llvm::SmallVector<mlir::Value, 1> values{getValue()};
+  return verifyAtomicOpCommon(getOperation(), getResource(), getIndex(),
+                              values, getOldValue().getType(),
+                              /*requireIntegerElement=*/true);
+}
+
+void BufferAtomicMaxOp::build(mlir::OpBuilder &builder,
+                              mlir::OperationState &state,
+                              mlir::Value resource, mlir::Value index,
+                              mlir::Value value) {
+  state.addOperands({resource, index, value});
+  addResultTypeFromResource(builder, state, resource);
+}
+
+mlir::LogicalResult BufferAtomicMaxOp::verify() {
+  llvm::SmallVector<mlir::Value, 1> values{getValue()};
+  return verifyAtomicOpCommon(getOperation(), getResource(), getIndex(),
+                              values, getOldValue().getType(),
+                              /*requireIntegerElement=*/true);
+}
+
+void BufferAtomicAndOp::build(mlir::OpBuilder &builder,
+                              mlir::OperationState &state,
+                              mlir::Value resource, mlir::Value index,
+                              mlir::Value value) {
+  state.addOperands({resource, index, value});
+  addResultTypeFromResource(builder, state, resource);
+}
+
+mlir::LogicalResult BufferAtomicAndOp::verify() {
+  llvm::SmallVector<mlir::Value, 1> values{getValue()};
+  return verifyAtomicOpCommon(getOperation(), getResource(), getIndex(),
+                              values, getOldValue().getType(),
+                              /*requireIntegerElement=*/true);
+}
+
+void BufferAtomicOrOp::build(mlir::OpBuilder &builder,
+                             mlir::OperationState &state,
+                             mlir::Value resource, mlir::Value index,
+                             mlir::Value value) {
+  state.addOperands({resource, index, value});
+  addResultTypeFromResource(builder, state, resource);
+}
+
+mlir::LogicalResult BufferAtomicOrOp::verify() {
+  llvm::SmallVector<mlir::Value, 1> values{getValue()};
+  return verifyAtomicOpCommon(getOperation(), getResource(), getIndex(),
+                              values, getOldValue().getType(),
+                              /*requireIntegerElement=*/true);
+}
+
+void BufferAtomicXorOp::build(mlir::OpBuilder &builder,
+                              mlir::OperationState &state,
+                              mlir::Value resource, mlir::Value index,
+                              mlir::Value value) {
+  state.addOperands({resource, index, value});
+  addResultTypeFromResource(builder, state, resource);
+}
+
+mlir::LogicalResult BufferAtomicXorOp::verify() {
+  llvm::SmallVector<mlir::Value, 1> values{getValue()};
+  return verifyAtomicOpCommon(getOperation(), getResource(), getIndex(),
+                              values, getOldValue().getType(),
+                              /*requireIntegerElement=*/true);
+}
+
+mlir::LogicalResult WmmaFillOp::verify() {
+  if (failed(verifySupportedWmmaFragment(getOperation(), getFragment().getType(),
+                                         "result")))
+    return mlir::failure();
+
+  auto fragmentType = llvm::cast<WmmaFragmentType>(getFragment().getType());
+  if (fragmentType.getRole() != WmmaRole::Accumulator)
+    return emitOpError("wmma_fill currently only produces accumulator fragments");
+  if (getValue().getType() != fragmentType.getElementType())
+    return emitOpError("fill value type must match fragment element type");
+  return mlir::success();
+}
+
+mlir::LogicalResult WmmaPoisonOp::verify() {
+  return verifySupportedWmmaFragment(getOperation(), getFragment().getType(),
+                                     "result");
+}
+
+mlir::LogicalResult WmmaLoadMatrixOp::verify() {
+  if (failed(verifySupportedWmmaFragment(getOperation(), getFragment().getType(),
+                                         "result")))
+    return mlir::failure();
+  if (!mlir::isa<mlir::IntegerType, mlir::IndexType>(getBaseIndex().getType()))
+    return emitOpError("baseIndex must have integer or index type");
+  if (!mlir::isa<mlir::IntegerType, mlir::IndexType>(getStride().getType()))
+    return emitOpError("stride must have integer or index type");
+
+  auto resourceType = mlir::dyn_cast<ResourceType>(getResource().getType());
+  if (!resourceType)
+    return emitOpError("resource must have simt_step.resource type");
+
+  auto fragmentType = llvm::cast<WmmaFragmentType>(getFragment().getType());
+  if (fragmentType.getRole() == WmmaRole::Accumulator)
+    return emitOpError("wmma_load_matrix cannot produce accumulator fragments");
+  if (resourceType.getElementType() != fragmentType.getElementType())
+    return emitOpError("resource element type must match fragment element type");
+
+  switch (resourceType.getMemorySpace()) {
+  case MemorySpace::Global:
+  case MemorySpace::Shared:
+    return mlir::success();
+  case MemorySpace::Generic:
+  case MemorySpace::Private:
+    return emitOpError("wmma_load_matrix currently requires global or shared memory");
+  }
+
+  return emitOpError("wmma_load_matrix has invalid resource memory space");
+}
+
+mlir::LogicalResult WmmaMmaOp::verify() {
+  if (failed(verifySupportedWmmaFragment(getOperation(), getA().getType(), "a")) ||
+      failed(verifySupportedWmmaFragment(getOperation(), getB().getType(), "b")) ||
+      failed(verifySupportedWmmaFragment(getOperation(), getAcc().getType(), "acc")) ||
+      failed(verifySupportedWmmaFragment(getOperation(), getResult().getType(), "result")))
+    return mlir::failure();
+
+  auto aType = llvm::cast<WmmaFragmentType>(getA().getType());
+  auto bType = llvm::cast<WmmaFragmentType>(getB().getType());
+  auto accType = llvm::cast<WmmaFragmentType>(getAcc().getType());
+  auto resultType = llvm::cast<WmmaFragmentType>(getResult().getType());
+
+  if (aType.getRole() != WmmaRole::MatrixA)
+    return emitOpError("operand a must be a matrix_a fragment");
+  if (bType.getRole() != WmmaRole::MatrixB)
+    return emitOpError("operand b must be a matrix_b fragment");
+  if (accType.getRole() != WmmaRole::Accumulator)
+    return emitOpError("operand acc must be an accumulator fragment");
+  if (resultType.getRole() != WmmaRole::Accumulator)
+    return emitOpError("result must be an accumulator fragment");
+  if (accType != resultType)
+    return emitOpError("result type must match accumulator type exactly");
+  if (aType.getM() != bType.getM() || aType.getM() != accType.getM())
+    return emitOpError("all WMMA operands must agree on m");
+  if (aType.getN() != bType.getN() || aType.getN() != accType.getN())
+    return emitOpError("all WMMA operands must agree on n");
+  if (aType.getK() != bType.getK() || aType.getK() != accType.getK())
+    return emitOpError("all WMMA operands must agree on k");
+
+  return mlir::success();
+}
+
+mlir::LogicalResult WmmaStoreMatrixOp::verify() {
+  if (failed(verifySupportedWmmaFragment(getOperation(), getFragment().getType(),
+                                         "fragment")))
+    return mlir::failure();
+  if (!mlir::isa<mlir::IntegerType, mlir::IndexType>(getBaseIndex().getType()))
+    return emitOpError("baseIndex must have integer or index type");
+  if (!mlir::isa<mlir::IntegerType, mlir::IndexType>(getStride().getType()))
+    return emitOpError("stride must have integer or index type");
+
+  auto resourceType = mlir::dyn_cast<ResourceType>(getResource().getType());
+  if (!resourceType)
+    return emitOpError("resource must have simt_step.resource type");
+
+  auto fragmentType = llvm::cast<WmmaFragmentType>(getFragment().getType());
+  if (fragmentType.getRole() != WmmaRole::Accumulator)
+    return emitOpError("wmma_store_matrix currently only stores accumulator fragments");
+  if (getLayout() == WmmaLayout::None)
+    return emitOpError("wmma_store_matrix requires row_major or col_major layout");
+  if (resourceType.getElementType() != fragmentType.getElementType())
+    return emitOpError("resource element type must match fragment element type");
+
+  switch (resourceType.getMemorySpace()) {
+  case MemorySpace::Global:
+  case MemorySpace::Shared:
+    return mlir::success();
+  case MemorySpace::Generic:
+  case MemorySpace::Private:
+    return emitOpError("wmma_store_matrix currently requires global or shared memory");
+  }
+
+  return emitOpError("wmma_store_matrix has invalid resource memory space");
+}
+
+} // namespace simt::dialect

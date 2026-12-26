@@ -1,0 +1,28 @@
+#ifndef __CUDA_BARRIER__
+#define __CUDA_BARRIER__
+namespace cuda {
+  struct thread_scope_block {};
+
+  template <class Scope>
+  class barrier {
+  public:
+    struct arrival_token {};
+    __device__ arrival_token arrive(int = 1);
+    __device__ void wait(arrival_token);
+    __device__ void arrive_and_wait();
+    __device__ void arrive_and_drop();
+  };
+
+  template <class Scope>
+  __device__ void init(barrier<Scope>*, int);
+
+  template <unsigned int Align>
+  struct aligned_size_t {
+    unsigned int value;
+    __host__ __device__ aligned_size_t(unsigned int s) : value(s) {}
+  };
+
+  template <class Group, class T, class Size, class Scope>
+  __device__ void memcpy_async(Group g, T* dst, const T* src, Size size, barrier<Scope>& bar);
+}
+#endif

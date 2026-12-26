@@ -1,0 +1,181 @@
+#pragma once
+
+namespace std {
+  template <class T> struct remove_reference      { typedef T type; };
+  template <class T> struct remove_reference<T&>  { typedef T type; };
+  template <class T> struct remove_reference<T&&> { typedef T type; };
+
+  template <class T> struct remove_const          { typedef T type; };
+  template <class T> struct remove_const<const T> { typedef T type; };
+
+  template <class T> struct is_lvalue_reference     { static constexpr bool value = false; };
+  template <class T> struct is_lvalue_reference<T&> { static constexpr bool value = true;  };
+
+  template <class T> struct is_nothrow_move_constructible { static constexpr bool value = true; };
+  template <class T> struct is_nothrow_copy_constructible { static constexpr bool value = true; };
+  template <class T> struct is_nothrow_default_constructible { static constexpr bool value = true; };
+  template <class T> struct is_nothrow_move_assignable { static constexpr bool value = true; };
+  template <class T> struct is_nothrow_copy_assignable { static constexpr bool value = true; };
+  template <class T> struct is_nothrow_swappable { static constexpr bool value = true; };
+  template <class T> struct is_nothrow_destructible { static constexpr bool value = true; };
+  template <class T> struct is_move_assignable { static constexpr bool value = true; };
+  template <class T> struct is_copy_assignable { static constexpr bool value = true; };
+  template <class T, class U = T> struct is_assignable { static constexpr bool value = true; };
+  template <class T> struct is_trivially_copyable { static constexpr bool value = true; };
+  template <class T> struct is_trivially_destructible { static constexpr bool value = true; };
+  template <class T> struct is_default_constructible { static constexpr bool value = true; };
+  template <class T> struct is_destructible { static constexpr bool value = true; };
+  template <class T, class... Args> struct is_constructible { static constexpr bool value = true; };
+
+  template <class B> struct __not_ { static constexpr bool value = !B::value; };
+
+  template <class T> struct is_copy_constructible { static constexpr bool value = true; };
+  template <class T> struct is_move_constructible { static constexpr bool value = true; };
+
+  template <class T> struct is_integral { static constexpr bool value = false; };
+  template <> struct is_integral<int>           { static constexpr bool value = true; };
+  template <> struct is_integral<unsigned int>  { static constexpr bool value = true; };
+  template <> struct is_integral<long>          { static constexpr bool value = true; };
+  template <> struct is_integral<unsigned long> { static constexpr bool value = true; };
+
+  template <class T, class U> struct is_same { static constexpr bool value = false; };
+  template <class T> struct is_same<T, T>     { static constexpr bool value = true;  };
+
+  template <class T> struct is_pointer        { static constexpr bool value = false; };
+  template <class T> struct is_pointer<T*>    { static constexpr bool value = true;  };
+
+  template <bool B, class T = void> struct enable_if {};
+  template <class T> struct enable_if<true, T> { typedef T type; };
+
+  template <class T> struct is_floating_point { static constexpr bool value = false; };
+  template <> struct is_floating_point<float>  { static constexpr bool value = true; };
+  template <> struct is_floating_point<double> { static constexpr bool value = true; };
+
+  template <class T> struct is_arithmetic {
+    static constexpr bool value = is_integral<T>::value || is_floating_point<T>::value;
+  };
+
+  template <bool B, class T, class F> struct conditional        { typedef T type; };
+  template <class T, class F> struct conditional<false, T, F>   { typedef F type; };
+
+  template <class T> struct decay { typedef T type; };
+
+  template <size_t Len, size_t Align = 1>
+  struct aligned_storage {
+    struct type { unsigned char data[Len]; };
+  };
+  template <size_t Len, size_t Align = 1>
+  using aligned_storage_t = typename aligned_storage<Len, Align>::type;
+
+  template <class T> struct alignment_of {
+    static constexpr size_t value = alignof(T);
+  };
+  template <class T> struct rank { static constexpr size_t value = 0; };
+  template <class T> struct extent { static constexpr size_t value = 0; };
+
+  template <class T, T v>
+  struct integral_constant {
+    static constexpr T value = v;
+    typedef T value_type;
+    typedef integral_constant type;
+    constexpr operator value_type() const noexcept { return value; }
+    constexpr value_type operator()() const noexcept { return value; }
+  };
+  using true_type = integral_constant<bool, true>;
+  using false_type = integral_constant<bool, false>;
+
+  template <class T> struct is_const : false_type {};
+  template <class T> struct is_const<const T> : true_type {};
+  template <class T> struct is_volatile : false_type {};
+  template <class T> struct is_volatile<volatile T> : true_type {};
+  template <class T> struct is_void : false_type {};
+  template <> struct is_void<void> : true_type {};
+  template <class T> struct is_array : false_type {};
+  template <class T> struct is_array<T[]> : true_type {};
+  template <class T, size_t N> struct is_array<T[N]> : true_type {};
+  template <class T> struct is_function : false_type {};
+  template <class T> struct is_reference : false_type {};
+  template <class T> struct is_reference<T&> : true_type {};
+  template <class T> struct is_reference<T&&> : true_type {};
+  template <class T> struct is_enum : false_type {};
+  template <class T> struct is_class : false_type {};
+  template <class T> struct is_union : false_type {};
+  template <class T> struct is_empty : false_type {};
+  template <class Base, class Derived> struct is_base_of : true_type {};
+  template <class From, class To> struct is_convertible : true_type {};
+  template <class T> struct is_polymorphic : false_type {};
+  template <class T> struct is_abstract : false_type {};
+  template <class T> struct is_signed { static constexpr bool value = true; };
+  template <class T> struct is_unsigned { static constexpr bool value = false; };
+  template <class T> struct underlying_type { typedef int type; };
+
+  template <class T> struct make_unsigned { typedef T type; };
+  template <> struct make_unsigned<char>          { typedef unsigned char type; };
+  template <> struct make_unsigned<signed char>   { typedef unsigned char type; };
+  template <> struct make_unsigned<short>         { typedef unsigned short type; };
+  template <> struct make_unsigned<int>           { typedef unsigned int type; };
+  template <> struct make_unsigned<long>          { typedef unsigned long type; };
+  template <> struct make_unsigned<long long>     { typedef unsigned long long type; };
+
+  template <class T> struct make_signed   { typedef T type; };
+  template <> struct make_signed<unsigned char>   { typedef signed char type; };
+  template <> struct make_signed<unsigned short>  { typedef short type; };
+  template <> struct make_signed<unsigned int>    { typedef int type; };
+  template <> struct make_signed<unsigned long>   { typedef long type; };
+
+  template <class T> struct remove_cv         { typedef T type; };
+  template <class T> struct remove_cv<const T>            { typedef T type; };
+  template <class T> struct remove_cv<volatile T>         { typedef T type; };
+  template <class T> struct remove_cv<const volatile T>   { typedef T type; };
+
+  template <class T> using remove_cv_t = typename remove_cv<T>::type;
+  template <class T> using remove_reference_t = typename remove_reference<T>::type;
+  template <class T> using remove_const_t = typename remove_const<T>::type;
+  template <bool B, class T = void> using enable_if_t = typename enable_if<B, T>::type;
+  template <class T> using decay_t = typename decay<T>::type;
+  template <class T> using underlying_type_t = typename underlying_type<T>::type;
+  template <class T> using make_unsigned_t = typename make_unsigned<T>::type;
+  template <class T> using make_signed_t = typename make_signed<T>::type;
+  template <bool B, class T, class F> using conditional_t = typename conditional<B, T, F>::type;
+
+  /* result_of (deprecated in C++20 but referenced by older third-party
+     headers like clipp.h) and invoke_result. We can't compute the
+     callable's return type without real overload resolution; void is
+     enough to satisfy parsing. */
+  template <class> struct result_of;
+  template <class F, class... Args> struct result_of<F(Args...)> { typedef void type; };
+  template <class F, class... Args>
+  struct invoke_result { typedef void type; };
+  template <class F, class... Args>
+  using invoke_result_t = typename invoke_result<F, Args...>::type;
+
+  template <class T> struct is_fundamental {
+    static constexpr bool value = is_arithmetic<T>::value || is_void<T>::value;
+    constexpr operator bool() const { return value; }
+    constexpr bool operator()() const { return value; }
+  };
+  template <class T> constexpr bool is_fundamental_v = is_fundamental<T>::value;
+
+  /* C++17 _v variable templates */
+  template <class T, class U> constexpr bool is_same_v = is_same<T, U>::value;
+  template <class T> constexpr bool is_integral_v = is_integral<T>::value;
+  template <class T> constexpr bool is_floating_point_v = is_floating_point<T>::value;
+  template <class T> constexpr bool is_arithmetic_v = is_arithmetic<T>::value;
+  template <class T> constexpr bool is_pointer_v = is_pointer<T>::value;
+  template <class T> constexpr bool is_const_v = is_const<T>::value;
+  template <class T> constexpr bool is_volatile_v = is_volatile<T>::value;
+  template <class T> constexpr bool is_void_v = is_void<T>::value;
+  template <class T> constexpr bool is_array_v = is_array<T>::value;
+  template <class T> constexpr bool is_reference_v = is_reference<T>::value;
+  template <class T> constexpr bool is_enum_v = is_enum<T>::value;
+  template <class T> constexpr bool is_class_v = is_class<T>::value;
+  template <class T> constexpr bool is_union_v = is_union<T>::value;
+  template <class T> constexpr bool is_empty_v = is_empty<T>::value;
+  template <class T> constexpr bool is_signed_v = is_signed<T>::value;
+  template <class T> constexpr bool is_unsigned_v = is_unsigned<T>::value;
+  template <class T> constexpr bool is_function_v = is_function<T>::value;
+  template <class From, class To> constexpr bool is_convertible_v = is_convertible<From, To>::value;
+  template <class Base, class Derived> constexpr bool is_base_of_v = is_base_of<Base, Derived>::value;
+  template <class T> constexpr bool is_copy_constructible_v = is_copy_constructible<T>::value;
+  template <class T> constexpr bool is_move_constructible_v = is_move_constructible<T>::value;
+}

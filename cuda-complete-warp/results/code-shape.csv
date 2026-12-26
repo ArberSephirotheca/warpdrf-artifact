@@ -1,0 +1,3 @@
+virtual_target,ptx_activemask,ptx_ballot,sass_bssy,sass_bsync,sass_warpsync
+compute_75,6,6,8,8,6
+compute_110,1,1,1,1,1

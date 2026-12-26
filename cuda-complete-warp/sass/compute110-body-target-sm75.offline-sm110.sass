@@ -1,0 +1,130 @@
+	.target	sm_110
+
+	.elftype	@"ET_EXEC"
+
+
+//--------------------- .text.kernel_volatile     --------------------------
+	.section	.text.kernel_volatile,"ax",@progbits
+	.align	128
+        .global         kernel_volatile
+        .type           kernel_volatile,@function
+        .size           kernel_volatile,(.L_x_9 - kernel_volatile)
+        .other          kernel_volatile,@"STO_CUDA_ENTRY STV_DEFAULT"
+kernel_volatile:
+.text.kernel_volatile:
+        /*0000*/                   LDC R1, c[0x0][0x37c] ;
+        /*0010*/                   S2R R8, SR_TID.X ;
+        /*0020*/                   LDCU UR4, c[0x0][0x2f8] ;
+        /*0030*/                   IMAD.MOV.U32 R0, RZ, RZ, 0x2 ;
+        /*0040*/                   IADD3 R1, PT, PT, R1, -0x8, RZ ;
+        /*0050*/                   IMAD.MOV.U32 R7, RZ, RZ, RZ ;
+        /*0060*/                   LDCU.64 UR6, c[0x0][0x358] ;
+        /*0070*/                   IADD3 R12, PT, PT, R1, UR4, RZ ;
+        /*0080*/                   ISETP.GE.U32.AND P0, PT, R8, 0x10, PT ;
+        /*0090*/                   SEL R0, R0, 0x4, !P0 ;
+.L_x_3:
+        /*00a0*/                   LDCU UR5, c[0x0][0x2f8] ;
+        /*00b0*/                   BSSY B0, `(.L_x_0) ;
+        /*00c0*/                   UMOV UR4, URZ ;
+        /*00d0*/                   ISETP.LE.AND P0, PT, R0, UR4, PT ;
+        /*00e0*/                   IADD3 R10, PT, PT, R12, -UR5, RZ ;
+        /*00f0*/                   STL [R10], RZ ;
+        /*0100*/               @P0 BRA `(.L_x_1) ;
+        /*0110*/                   LDC.64 R4, c[0x0][0x380] ;
+        /*0120*/                   IMAD R13, R7, 0x80, R8 ;
+.L_x_2:
+        /*0130*/                   LDL R2, [R10] ;
+        /*0140*/                   VOTE.ANY R3, PT, PT ;
+        /*0150*/                   WARPSYNC R3 ;
+        /*0160*/                   VOTE.ANY R6, PT, PT ;
+        /*0170*/                   POPC R9, R6 ;
+        /*0180*/                   IMAD R3, R2.reuse, 0x20, R13 ;
+        /*0190*/                   IADD3 R11, PT, PT, R2, 0x1, RZ ;
+        /*01a0*/                   IMAD.WIDE R2, R3, 0x4, R4 ;
+        /*01b0*/                   ISETP.GE.AND P0, PT, R11, R0, PT ;
+        /*01c0*/                   STL [R10], R11 ;
+        /*01d0*/                   STG.E desc[UR6][R2.64], R9 ;
+        /*01e0*/              @!P0 BRA `(.L_x_2) ;
+.L_x_1:
+        /*01f0*/                   BSYNC B0 ;
+.L_x_0:
+        /*0200*/                   IADD3 R7, PT, PT, R7, 0x1, RZ ;
+        /*0210*/                   ISETP.NE.AND P0, PT, R7, R0, PT ;
+        /*0220*/               @P0 BRA `(.L_x_3) ;
+        /*0230*/                   EXIT ;
+.L_x_4:
+        /*0240*/                   BRA `(.L_x_4);
+        /*0250*/                   NOP;
+        /*0260*/                   NOP;
+        /*0270*/                   NOP;
+        /*0280*/                   NOP;
+        /*0290*/                   NOP;
+        /*02a0*/                   NOP;
+        /*02b0*/                   NOP;
+        /*02c0*/                   NOP;
+        /*02d0*/                   NOP;
+        /*02e0*/                   NOP;
+        /*02f0*/                   NOP;
+.L_x_9:
+
+
+//--------------------- .text.kernel_plain        --------------------------
+	.section	.text.kernel_plain,"ax",@progbits
+	.align	128
+        .global         kernel_plain
+        .type           kernel_plain,@function
+        .size           kernel_plain,(.L_x_10 - kernel_plain)
+        .other          kernel_plain,@"STO_CUDA_ENTRY STV_DEFAULT"
+kernel_plain:
+.text.kernel_plain:
+        /*0000*/                   LDC R1, c[0x0][0x37c] ;
+        /*0010*/                   S2R R10, SR_TID.X ;
+        /*0020*/                   IMAD.MOV.U32 R0, RZ, RZ, 0x2 ;
+        /*0030*/                   LDCU.64 UR4, c[0x0][0x358] ;
+        /*0040*/                   IMAD.MOV.U32 R7, RZ, RZ, RZ ;
+        /*0050*/                   ISETP.GE.U32.AND P0, PT, R10, 0x10, PT ;
+        /*0060*/                   SEL R0, R0, 0x4, !P0 ;
+        /*0070*/                   IMAD.MOV R12, RZ, RZ, -R0 ;
+.L_x_7:
+        /*0080*/                   LDC.64 R4, c[0x0][0x380] ;
+        /*0090*/                   IMAD R9, R7.reuse, 0x80, R10 ;
+        /*00a0*/                   IADD3 R7, PT, PT, R7, 0x1, RZ ;
+        /*00b0*/                   BSSY B0, `(.L_x_5) ;
+        /*00c0*/                   IMAD.MOV.U32 R6, RZ, RZ, R12 ;
+        /*00d0*/                   ISETP.NE.AND P1, PT, R7, R0, PT ;
+.L_x_6:
+        /*00e0*/                   VOTE.ANY R2, PT, PT ;
+        /*00f0*/                   IADD3 R6, PT, PT, R6, 0x1, RZ ;
+        /*0100*/                   WARPSYNC R2 ;
+        /*0110*/                   VOTE.ANY R8, PT, PT ;
+        /*0120*/                   ISETP.NE.AND P0, PT, R6, RZ, PT ;
+        /*0130*/                   POPC R11, R8 ;
+        /*0140*/                   IMAD.WIDE R2, R9.reuse, 0x4, R4 ;
+        /*0150*/                   IADD3 R9, PT, PT, R9, 0x20, RZ ;
+        /*0160*/                   STG.E desc[UR4][R2.64], R11 ;
+        /*0170*/               @P0 BRA `(.L_x_6) ;
+        /*0180*/                   BSYNC B0 ;
+.L_x_5:
+        /*0190*/               @P1 BRA `(.L_x_7) ;
+        /*01a0*/                   EXIT ;
+.L_x_8:
+        /*01b0*/                   BRA `(.L_x_8);
+        /*01c0*/                   NOP;
+        /*01d0*/                   NOP;
+        /*01e0*/                   NOP;
+        /*01f0*/                   NOP;
+        /*0200*/                   NOP;
+        /*0210*/                   NOP;
+        /*0220*/                   NOP;
+        /*0230*/                   NOP;
+        /*0240*/                   NOP;
+        /*0250*/                   NOP;
+        /*0260*/                   NOP;
+        /*0270*/                   NOP;
+.L_x_10:
+
+
+//--------------------- SYMBOLS --------------------------
+
+	.type		.nv.reservedSmem.offset0,@object
+	.size		.nv.reservedSmem.offset0,0x4

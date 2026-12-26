@@ -1,0 +1,170 @@
+% Artifact Appendix, from the ctuning.org template V20240722.
+% Add \input{artifact-appendix} after \appendix in the paper, or use appendix.tex to make a separate PDF.
+\section{Artifact Appendix}
+
+\subsection{Abstract}
+
+The artifact contains WarpDRF-Faial with the 95 llama.cpp kernels of
+Section~5.2, the MLIR interpreter, test generator, and raisers of Section~4 with
+all test suites, the CUDA experiment of Section~4.4, and the Rocq proofs of
+Section~3.3. One Docker image reproduces Tables~4 and~5 without a GPU. A second
+image checks the proofs. The participation results of Table~3 need a GPU: the
+image translates the tests to Metal, CUDA, or GLSL, and one Python script runs
+them on the machine with the GPU and prints a row of the table. The artifact also
+has stronger suites, which we made after the submission, with recorded results
+for ten device and backend pairs.
+
+\subsection{Artifact check-list (meta-information)}
+
+{\small
+\begin{itemize}
+  \item {\bf Program: } WarpDRF-Faial (OCaml), SIMT-Step (C++, MLIR), proofs (Rocq)
+  \item {\bf Compilation: } in Docker; LLVM 21, OCaml 5.3.0, Z3 4.15.2, Rocq 9.1.1
+  \item {\bf Data set: } 95 kernels of llama.cpp commit \texttt{42fc243}; 12 suites of 10,000 generated tests (included)
+  \item {\bf Run-time environment: } Docker; for GPU tests macOS, or Linux with CUDA or Vulkan
+  \item {\bf Hardware: } any x86-64 or arm64 machine; for Table~3 a Mac, an NVIDIA GPU, or a GPU with Vulkan; for Figure~5 a Jetson Thor
+  \item {\bf Metrics: } verdicts and alarms for each kernel; tests with a wrong participant count
+  \item {\bf Output: } Tables 4 and 5, rows of Table 3, checked theorems
+  \item {\bf Experiments: } one command for each table
+  \item {\bf How much disk space required (approximately)?: } 20\,GB for the build, 0.6\,GB for the image
+  \item {\bf How much time is needed to prepare workflow (approximately)?: } 30 minutes with 2 compile jobs on an Apple M1; 7 more minutes for the proofs
+  \item {\bf How much time is needed to complete experiments (approximately)?: } 5 minutes without a GPU; 15 minutes for one row of Table 3
+  \item {\bf Publicly available?: } yes, on GitHub
+  \item {\bf Code licenses (if publicly available)?: } MIT (WarpDRF-Faial, c-to-json, llama.cpp); SIMT-Step has no licence file yet; the proofs use the Unlicense
+  \item {\bf Archived (provide DOI)?: } after the evaluation
+\end{itemize}
+}
+
+\subsection{Description}
+
+\subsubsection{How to access}
+
+The package is at
+\url{https://github.com/ArberSephirotheca/warpdrf-artifact}. The file \texttt{README.md} has all commands of this appendix, the
+recorded results, and a list of differences from the paper.
+
+\subsubsection{Hardware dependencies}
+
+Tables~4 and~5, the proofs, and the basic test need no GPU. One warp size is
+sufficient for each device: 32 for NVIDIA and Apple GPUs, and 16, 32, or 64 for
+other GPUs. Evaluators do not need the 16 device and backend pairs of Table~3;
+one GPU reproduces its row.
+
+\subsubsection{Software dependencies}
+
+Docker for all parts. The GPU tests also need Python~3 and one of these: the
+Xcode command line tools (Metal), \texttt{nvcc} (CUDA), or Amber (Vulkan). The
+script \texttt{conformance/build\_amber.sh} builds Amber.
+
+\subsubsection{Data sets}
+
+All kernels and test suites are in the package. The generator can make each
+suite again from its seeds.
+
+\subsection{Installation}
+
+{\small
+\begin{verbatim}
+git clone https://github.com/\
+ArberSephirotheca/warpdrf-artifact
+cd warpdrf-artifact
+docker build -t warpdrf .
+docker build -t warpdrf-proofs --target proofs .
+\end{verbatim}
+}
+
+The basic test runs the checker on two kernels, compares the generated suites
+with recorded digests, and translates tests for each backend (2 minutes):
+
+{\small
+\begin{verbatim}
+docker run --rm warpdrf
+\end{verbatim}
+}
+
+The last line must be ``PASS: the basic test is complete''.
+
+\subsection{Experiment workflow}
+
+\paragraph{E1: Tables 4 and 5 (2 minutes, no GPU)}
+{\small
+\begin{verbatim}
+mkdir -p out
+docker run --rm --user "$(id -u):$(id -g)" \
+  -v "$PWD/out:/out" warpdrf \
+  bash -c "checker/check.py --out /out/r.json &&
+  checker/classify.py --results /out/r.json \
+    --output /out/table5"
+\end{verbatim}
+}
+
+\paragraph{E2: Theorem 3.2 and Figure 4 (30 seconds, no GPU)}
+{\small
+\begin{verbatim}
+docker run --rm warpdrf-proofs
+\end{verbatim}
+}
+
+\paragraph{E3: a row of Table 3 (15 minutes on an Apple M1)}
+Use \texttt{metal}, \texttt{cuda}, or \texttt{vulkan} as the backend; the README
+has the options for CUDA and Vulkan. For a Mac:
+{\small
+\begin{verbatim}
+docker run --rm --user "$(id -u):$(id -g)" \
+  -v "$PWD/out:/out" warpdrf \
+  conformance/raise.py table3 metal /out
+python3 conformance/run.py \
+  out/table3-metal-w32 metal
+\end{verbatim}
+}
+
+\paragraph{E4: the later suites (optional)}
+Replace \texttt{table3} by \texttt{exits} in E3. These tests launch one complete
+warp and have loops that threads leave in different iterations.
+
+\paragraph{E5: Figure 5 (optional, Jetson Thor only)}
+The commands are in \texttt{README.md} in the folder
+\texttt{cuda-complete-warp}.
+
+\subsection{Evaluation and expected results}
+
+\begin{itemize}
+  \item {\bf E1} prints 65, 0, 29, and 1 kernels for Table~4 and ends with
+    ``PASS: every verdict agrees with the paper''. It then prints the 12
+    categories of Table~5 with 70 alarms.
+  \item {\bf E2} prints the theorems \texttt{delayed\_agreement} (Theorem~3.2)
+    and \texttt{warpdrf\_fails\_under\_spec} (Figure~4) without axioms
+    (``Closed under the global context'').
+  \item {\bf E3} prints the mismatches of the three configurations. The first
+    configuration (``CUDA'' in Table~3, \texttt{full-warp} in the artifact) must
+    have 0 mismatches on every device. This is the main claim of Section~4. The
+    other two depend on the driver and compiler version. An Apple GPU has 0
+    mismatches in all three.
+  \item {\bf E4} must also have 0 mismatches for \texttt{full-warp}. The README
+    has the recorded numbers of the other configurations.
+\end{itemize}
+
+\subsection{Experiment customization}
+
+\texttt{raise.py -{}-tests N} uses only the first \(N\) tests of each suite.
+\texttt{check.py -{}-match TEXT} selects kernels. \texttt{faial-drf} in the image
+checks any CUDA kernel.
+
+\subsection{Notes}
+
+The suites of Table~3 launch 4 threads for each test and have no loop that
+threads leave in different iterations. The later suites remove both limits. In
+these suites, Metal fails 3,871 of 10,000 SMR tests, so the agreement of Metal
+with SMR in Section~4.3 does not hold in general. The full-warp configuration has
+no mismatch on any device in either set of suites.
+
+The package has no batch scripts for the HIP and DirectX rows of Table~3.
+
+\subsection{Methodology}
+
+Submission, reviewing and badging methodology:
+
+\begin{itemize}\raggedright\sloppy
+  \item \url{https://www.acm.org/publications/policies/artifact-review-and-badging-current}
+  \item \url{https://cTuning.org/ae}
+\end{itemize}
