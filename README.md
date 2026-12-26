@@ -83,6 +83,7 @@ python3 conformance/run.py out/table3-vulkan-w32 vulkan --amber AMBER --device 0
 - `--tests 500` for `raise.py` makes a short run (85 s on an Apple M1).
 - `--width 16` or `--width 64` selects the warp size of the device. NVIDIA and Apple GPUs use 32, which is the default.
 - `conformance/build_amber.sh DIR` builds Amber. `conformance/build_amber.sh DIR android` builds it for a phone; push `amber_ndk` to a folder of the phone and use `--adb FOLDER` in place of `--amber`.
+- `vulkaninfo --summary` lists the numbers for `--device`. The default is the first device, which can be the GPU of the processor.
 - For the row with `-Xcicc=-O0`, use `--nvcc="-arch=sm_89 -Xcicc=-O0"`.
 
 What to expect: the column `full-warp` has no mismatch on any device. The other columns depend on the device, the driver, and the compiler version, so an exact number of the paper needs the same versions.
