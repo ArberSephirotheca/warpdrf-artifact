@@ -26,7 +26,13 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
           df -h /
       - name: Build the image
-        run: docker build --progress=plain --build-arg JOBS=4 -t warpdrf .
+        run: |
+          used() { df --output=used -B1M / | tail -1; }
+          before=$(used)
+          while sleep 2; do used; done > /tmp/used & sampler=$!
+          docker build --progress=plain --build-arg JOBS=4 -t warpdrf .
+          kill $sampler
+          echo "disk space of the build: $(( $(sort -n /tmp/used | tail -1) - before )) MB at the peak, $(( $(used) - before )) MB at the end"
       - name: Basic test
         run: docker run --rm warpdrf
       - name: Tables 4 and 5
@@ -43,6 +49,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Build the image
-        run: docker build --progress=plain --build-arg JOBS=4 -t warpdrf-proofs --target proofs .
+        run: |
+          used() { df --output=used -B1M / | tail -1; }
+          before=$(used)
+          while sleep 2; do used; done > /tmp/used & sampler=$!
+          docker build --progress=plain --build-arg JOBS=4 -t warpdrf-proofs --target proofs .
+          kill $sampler
+          echo "disk space of the build: $(( $(sort -n /tmp/used | tail -1) - before )) MB at the peak, $(( $(used) - before )) MB at the end"
       - name: Check the proofs
         run: docker run --rm warpdrf-proofs
