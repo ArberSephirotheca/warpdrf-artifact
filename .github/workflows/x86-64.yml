@@ -1,0 +1,48 @@
+name: x86-64
+
+# Builds both images from nothing on an x86-64 machine and runs every check that needs no GPU.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "appendix/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evaluation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - name: Show the machine and make disk space
+        run: |
+          uname -m; nproc; free -g
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h /
+      - name: Build the image
+        run: docker build --progress=plain --build-arg JOBS=4 -t warpdrf .
+      - name: Basic test
+        run: docker run --rm warpdrf
+      - name: Tables 4 and 5
+        run: |
+          mkdir -p out
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/out:/out" warpdrf bash -c \
+            "checker/check.py --out /out/results.json && checker/classify.py --results /out/results.json --output /out/table5"
+      - name: Compare the alarm map with the recorded copy
+        run: diff checker/recorded/supplementary.md out/table5/supplementary.md
+
+  proofs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image
+        run: docker build --progress=plain --build-arg JOBS=4 -t warpdrf-proofs --target proofs .
+      - name: Check the proofs
+        run: docker run --rm warpdrf-proofs

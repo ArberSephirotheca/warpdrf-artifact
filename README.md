@@ -146,9 +146,11 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/out:/out" -e OUT_ROOT=/out w
 | --- | --- | --- |
 | `src/faial-subgroup` | github.com/ArberSephirotheca/faial-subgroup, commit `84901975` | MIT |
 | `src/c-to-json` | github.com/ArberSephirotheca/c-to-json, a local version of July 2026 with JSON output | MIT |
-| `src/simt-step` | github.com/ArberSephirotheca/SIMT-Step, commit `ad0aa6fab`, for the later suites | no licence file yet |
-| `src/simt-step-table3` | the same repository, commit `39f60881f`, for the suites of Table 3 | no licence file yet |
+| `src/simt-step` | github.com/ArberSephirotheca/SIMT-Step, commit `ad0aa6fab`, for the later suites | MIT |
+| `src/simt-step-table3` | the same repository, commit `39f60881f`, for the suites of Table 3 | MIT |
 | `src/warpdrf-proofs` | github.com/ArberSephirotheca/warpDRF-core, commit `f2ce804` | Unlicense (`rocq-faial.opam`) |
 | `checker/llama.cpp` | llama.cpp, commit `42fc243`, the folder `ggml` without the other backends | MIT |
 
-The copies of public commits differ from the commits only in local paths in documents, in two helper scripts of SIMT-Step, and in one removed output file of WarpDRF-Faial.
+All other files of this package have the MIT licence in `LICENSE`.
+
+The copies of public commits differ from the commits only in local paths in documents, in two helper scripts and the licence notices of SIMT-Step, and in one removed output file of WarpDRF-Faial.
