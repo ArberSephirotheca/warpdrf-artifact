@@ -149,9 +149,9 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/out:/out" -e OUT_ROOT=/out w
 | `src/c-to-json` | github.com/ArberSephirotheca/c-to-json, a local version of July 2026 with JSON output | MIT |
 | `src/simt-step` | github.com/ArberSephirotheca/SIMT-Step, commit `ad0aa6fab`, for the later suites | MIT |
 | `src/simt-step-table3` | the same repository, commit `39f60881f`, for the suites of Table 3 | MIT |
-| `src/warpdrf-proofs` | github.com/ArberSephirotheca/warpDRF-core, commit `f2ce804` | Unlicense (`rocq-faial.opam`) |
+| `src/warpdrf-proofs` | github.com/ArberSephirotheca/warpDRF-core, commit `f2ce804` | MIT; the earlier Faial proofs in it were first published under the Unlicense |
 | `checker/llama.cpp` | llama.cpp, commit `42fc243`, the folder `ggml` without the other backends | MIT |
 
 All other files of this package have the MIT licence in `LICENSE`.
 
-The copies of public commits differ from the commits only in local paths in documents, in two helper scripts and the licence notices of SIMT-Step, and in one removed output file of WarpDRF-Faial.
+The copies of public commits differ from the commits only in local paths in documents, in two helper scripts of SIMT-Step, in the licence notices of SIMT-Step and the proofs, and in one removed output file of WarpDRF-Faial.
