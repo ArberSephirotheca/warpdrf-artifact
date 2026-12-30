@@ -50,6 +50,15 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/out:/out" warpdrf bash -c \
 
 The run writes the complete map from alarms to source locations and causes to `out/table5/`. Read `supplementary.md`, or `findings.csv`, which has one row for each alarm. Our recorded copy of both files is in `checker/recorded/`. The numbers in internal names such as `@AccessState797` can differ. The kernels are the unchanged sources of llama.cpp commit `42fc243` in `checker/llama.cpp`; `checker/kernels.json` has the command line of each kernel.
 
+The 18 kernels that the paper calls buggy have these causes. `checker/recorded/supplementary.md` gives the cause, the validation, the repair, and the affected kernels of each one, and `findings.csv` gives the source lines.
+
+| Source file | Kernels | Class | Cause |
+| --- | ---: | --- | --- |
+| `mmid.cu` | 1 | confirmed | A shuffle is between a shared write and a shared read, but it does not order shared memory. Reported in llama.cpp issue [28376](https://github.com/ggml-org/llama.cpp/issues/28376), fixed by [28475](https://github.com/ggml-org/llama.cpp/pull/28475). Two equal input IDs also make two threads write one entry (input-conditional). |
+| `mmvf.cu` | 4 | confirmed | All threads of a warp write one shared slot. |
+| `norm.cu` | 1 | confirmed | A second reduction writes the shared buffer while another warp still reads it. |
+| `topk-moe.cu` | 12 | input-conditional | A NaN makes the threads of a warp select different experts and write one entry. |
+
 To check another CUDA kernel, mount its folder and run `faial-drf --subgroup-size 32 --all-dims FILE.cu`.
 
 ### B. The proofs
