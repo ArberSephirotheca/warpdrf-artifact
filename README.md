@@ -9,6 +9,8 @@ This package supports the paper "WarpDRF: The Unwritten Contract of GPU Warp Pro
 | `cuda-complete-warp/` | the experiment of Section 4.4 (Figure 5) |
 | `src/` | the sources: WarpDRF-Faial, its CUDA translator, SIMT-Step (generator, interpreter, raisers), and the Rocq proofs |
 
+The archived version of this package is on Zenodo: https://doi.org/10.5281/zenodo.25777592
+
 ## Requirements
 
 - Docker with BuildKit on an x86-64 or arm64 machine (we tested both), with 10 GB of free disk space. On an x86-64 machine, the build of the main image needs 5.3 GB at its peak, and the build of the proofs image needs 3.0 GB. Give Docker 4 GB of memory for one compile job, and 2 GB more for each additional job.
