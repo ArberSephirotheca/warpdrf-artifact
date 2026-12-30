@@ -137,7 +137,6 @@ Recorded mismatches of 10,000 tests, December 2026. `conformance/results/` has t
 
 ## Differences from the paper
 
-- **Launch size of Table 3.** The suites of Table 3 launch 4 threads for each test. Section 4.1 and Table 2 say that each test launches one complete warp. Only the later suites do that.
 - **Metal.** Metal has no mismatch in the suites of Table 3. In the later suites it fails 3,871 SMR tests, all with a loop that threads leave in different iterations. So Metal does not support SMR in general, which Section 4.3 says.
 - **SPIR-V mode.** The suites of Table 3 do not declare `MaximallyReconvergesKHR`. The later suites run with and without it.
 - **Devices.** The later suites ran on 8 of the 16 pairs of Table 3, on the Mali-G715, and on the Jetson Thor with Vulkan. The Apple M4 of Table 3 is an M4 Pro.

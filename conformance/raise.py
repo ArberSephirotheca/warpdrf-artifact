@@ -3,7 +3,7 @@
 
   raise.py {table3,exits} {metal,cuda,vulkan,vulkan-maximal} OUT [--width W] [--tests N] [--jobs N]
 
-table3           the suites of Table 3: 4 threads for each test, no loop that threads leave early
+table3           the suites of Table 3
 exits            the later suites: one complete warp of W threads, loops that threads leave early
 vulkan-maximal   declares the SPIR-V mode MaximallyReconvergesKHR (only for the suites `exits`)
 
