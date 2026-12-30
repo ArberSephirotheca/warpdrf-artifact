@@ -9,7 +9,7 @@ This package supports the paper "WarpDRF: The Unwritten Contract of GPU Warp Pro
 | `cuda-complete-warp/` | the experiment of Section 4.4 (Figure 5) |
 | `src/` | the sources: WarpDRF-Faial, its CUDA translator, SIMT-Step (generator, interpreter, raisers), and the Rocq proofs |
 
-The archived version of this package is on Zenodo: https://doi.org/10.5281/zenodo.25777592
+The archived version of this package is on Zenodo: https://doi.org/10.5281/zenodo.25777921
 
 ## Requirements
 
